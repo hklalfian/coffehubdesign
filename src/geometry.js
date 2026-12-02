@@ -1,0 +1,1813 @@
+import * as THREE from 'three';
+
+/**
+ * Modul geometri: membangun seluruh model dari parameter (meter).
+ * Semua UV ditulis dalam meter; tekstur memakai RepeatWrapping dengan
+ * repeat = 1 / ukuran tile (lihat materials.js).
+ */
+
+export const FLOOR_THICKNESS = 0.1; // alas / lantai 100 mm
+// kontainer diangkat 300 mm di atas balok beton (kaki di sudut & tengah sisi)
+export const BASE_LIFT = 0.3;
+export const ROOF_THICKNESS = 0.06; // atap seng 60 mm
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+const sub2 = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const norm2 = (v) => {
+  const l = Math.hypot(v[0], v[1]) || 1;
+  return [v[0] / l, v[1] / l];
+};
+
+export function normalizeParams(raw) {
+  const p = { ...raw };
+  p.mainLength = clamp(p.mainLength, 2.4, 6);
+  p.mainWidth = clamp(p.mainWidth, 1.2, 2.6);
+  p.sideWidth = Math.min(clamp(p.sideWidth, 1, 2), p.mainLength - 0.4);
+  p.sideLength = clamp(p.sideLength, 2, 6);
+  p.height = clamp(p.height, 1.8, 3.4);
+  p.wallThickness = clamp(p.wallThickness, 0.03, 0.12);
+  p.frameSize = clamp(p.frameSize, 0.04, 0.12);
+  p.wallThickness = Math.min(
+    p.wallThickness,
+    Math.min(p.mainWidth, p.sideWidth) * 0.22,
+  );
+  return p;
+}
+
+/**
+ * Poligon tapak L (mm -> m): 6 titik.
+ * Sumbu denah dipetakan ke -z dunia: kamera tampak atas three.js menaruh +z
+ * ke bawah layar, sehingga pemetaan ini membuat denah L terbaca seperti
+ * gambar kerja (kaki L di bawah, lengan samping di kiri).
+ */
+export function footprintPoints(p) {
+  const a = p.mainLength;
+  const b = p.mainWidth;
+  const c = p.sideWidth;
+  const d = b + p.sideLength;
+  return [
+    [0, 0],
+    [a, 0],
+    [a, -b],
+    [c, -b],
+    [c, -d],
+    [0, -d],
+  ];
+}
+
+export function polygonArea(pts) {
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    s += a[0] * b[1] - b[0] * a[1];
+  }
+  return Math.abs(s) / 2;
+}
+
+function lineIntersect(p1, d1, p2, d2) {
+  const denom = d1[0] * d2[1] - d1[1] * d2[0];
+  if (Math.abs(denom) < 1e-9) return [p1[0], p1[1]];
+  const t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / denom;
+  return [p1[0] + d1[0] * t, p1[1] + d1[1] * t];
+}
+
+/** Geser tiap sisi sebesar d (positif = ke dalam poligon). */
+function offsetPolygon(pts, d) {
+  const n = pts.length;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i - 1 + n) % n];
+    const cur = pts[i];
+    const next = pts[(i + 1) % n];
+    const e1 = norm2(sub2(cur, prev));
+    const e2 = norm2(sub2(next, cur));
+    const n1 = [e1[1], -e1[0]];
+    const n2 = [e2[1], -e2[0]];
+    const p1 = [prev[0] + n1[0] * d, prev[1] + n1[1] * d];
+    const p2 = [cur[0] + n2[0] * d, cur[1] + n2[1] * d];
+    out.push(lineIntersect(p1, e1, p2, e2));
+  }
+  return out;
+}
+
+/** Poligon (x,z) -> Shape (x, -z) agar setelah rotateX(-90) jatuh di bidang XZ. */
+function makeShape(pts) {
+  const shape = new THREE.Shape();
+  pts.forEach(([x, z], i) => {
+    if (i === 0) shape.moveTo(x, -z);
+    else shape.lineTo(x, -z);
+  });
+  shape.closePath();
+  return shape;
+}
+
+/** UV kotak = posisi lokal (meter) sesuai sumbu bidang tiap sisi. */
+function applyBoxMetricUV(geometry) {
+  const pos = geometry.attributes.position;
+  const nor = geometry.attributes.normal;
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const nx = Math.abs(nor.getX(i));
+    const ny = Math.abs(nor.getY(i));
+    let u;
+    let v;
+    if (nx > 0.5) {
+      u = z;
+      v = y;
+    } else if (ny > 0.5) {
+      u = x;
+      v = z;
+    } else {
+      u = x;
+      v = y;
+    }
+    uv.setXY(i, u, v);
+  }
+  uv.needsUpdate = true;
+}
+
+function addSlab(parent, pts, thickness, yBase, material) {
+  const geometry = new THREE.ExtrudeGeometry(makeShape(pts), {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 1,
+    steps: 1,
+  });
+  geometry.rotateX(-Math.PI / 2);
+  geometry.translate(0, yBase, 0);
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addFloorFinish(parent, pts, y, material) {
+  const geometry = new THREE.ShapeGeometry(makeShape(pts), 1);
+  geometry.rotateX(-Math.PI / 2);
+  geometry.translate(0, y, 0);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+/** Batang silinder antara dua titik dunia (untuk penyokong kanopi). */
+function addRod(parent, material, from, to, radius = 0.016) {
+  const dir = new THREE.Vector3().subVectors(to, from);
+  const len = dir.length() || 0.001;
+  const geo = new THREE.CylinderGeometry(radius, radius, len, 10);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.position.copy(from).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  parent.add(mesh);
+  return mesh;
+}
+
+function addBox(parent, material, w, h, d, x, y, z, rotY = 0) {
+  const geometry = new THREE.BoxGeometry(w, h, d);
+  applyBoxMetricUV(geometry);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  if (rotY) mesh.rotation.y = rotY;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addCylinder(parent, material, rTop, rBottom, h, x, y, z, seg = 14) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, seg), material);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+/**
+ * Peralatan bar di atas counter S6: mesin espresso dua group head, grinder,
+ * tumpukan cangkir, dan tiga botol sirup. Kecil dan murah, tapi dari arah
+ * pandang bar langsung terbaca sebagai "bar kopi yang dipakai".
+ */
+function buildBarEquipment(parent, mats, x, zStart, topY) {
+  const g = new THREE.Group();
+  g.name = 'bar-equipment';
+  parent.add(g);
+
+  /* --- mesin espresso (menghadap keluar, -x) --- */
+  const zm = zStart - 0.65;
+  addBox(g, mats.machine, 0.40, 0.34, 0.56, x, topY + 0.17, zm);
+  addBox(g, mats.steel, 0.42, 0.025, 0.58, x, topY + 0.345, zm);
+  addBox(g, mats.steel, 0.015, 0.20, 0.52, x - 0.205, topY + 0.17, zm);
+  addBox(g, mats.steel, 0.28, 0.03, 0.52, x - 0.03, topY + 0.015, zm);
+
+  for (const dz of [-0.14, 0.14]) {
+    // group head + handle portafilter
+    addBox(g, mats.steel, 0.05, 0.13, 0.14, x - 0.19, topY + 0.18, zm + dz);
+    addBox(g, mats.counterBody, 0.16, 0.035, 0.05, x - 0.29, topY + 0.13, zm + dz);
+  }
+
+  // steam wand (batang miring di sisi kanan mesin)
+  addRod(
+    g,
+    mats.steel,
+    new THREE.Vector3(x - 0.16, topY + 0.3, zm - 0.25),
+    new THREE.Vector3(x - 0.22, topY + 0.02, zm - 0.3),
+    0.011,
+  );
+
+  // pressure gauge kecil di panel depan
+  const gauge = addCylinder(g, mats.steel, 0.035, 0.035, 0.015, x - 0.215, topY + 0.26, zm + 0.2, 12);
+  gauge.rotation.z = Math.PI / 2;
+
+  // cangkir di atas mesin (pemanas)
+  for (const dz of [-0.1, 0, 0.1]) {
+    for (let i = 0; i < 2; i++) {
+      addCylinder(g, mats.cup, 0.042, 0.034, 0.062, x + 0.06, topY + 0.39 + i * 0.066, zm + dz, 12);
+    }
+  }
+
+  /* --- grinder --- */
+  const zg = zStart - 1.55;
+  addBox(g, mats.machine, 0.22, 0.3, 0.24, x, topY + 0.15, zg);
+  addCylinder(g, mats.glass, 0.105, 0.055, 0.2, x, topY + 0.4, zg, 14);
+  addCylinder(g, mats.counterBody, 0.12, 0.12, 0.02, x, topY + 0.505, zg, 14);
+  addBox(g, mats.steel, 0.12, 0.03, 0.1, x - 0.09, topY + 0.12, zg);
+  addCylinder(g, mats.counterBody, 0.045, 0.038, 0.075, x - 0.14, topY + 0.045, zg, 12);
+
+  /* --- tumpukan cangkir siap pakai --- */
+  const zc = zStart - 2.1;
+  for (const dx of [-0.1, 0.02, 0.14]) {
+    for (let i = 0; i < 4; i++) {
+      addCylinder(g, mats.cup, 0.046, 0.037, 0.068, x + dx, topY + 0.036 + i * 0.072, zc, 12);
+    }
+  }
+
+  /* --- botol sirup --- */
+  const zs = zStart - 2.62;
+  for (const dz of [0, 0.14, 0.28]) {
+    addCylinder(g, mats.accent, 0.033, 0.036, 0.19, x + 0.1, topY + 0.095, zs - dz, 12);
+    addCylinder(g, mats.counterBody, 0.014, 0.014, 0.07, x + 0.1, topY + 0.225, zs - dz, 10);
+  }
+}
+
+/* ---------------------------------------------------------------- dinding */
+
+function makeEdge(A, B) {
+  const dx = B[0] - A[0];
+  const dz = B[1] - A[1];
+  const len = Math.hypot(dx, dz);
+  const dirX = dx / len;
+  const dirZ = dz / len;
+  // Poligon dipetakan ke -z, jadi sisi luar ada di kiri arah jalan.
+  return { A, B, len, dirX, dirZ, outX: -dirZ, outZ: dirX };
+}
+
+function placeOnEdge(edge, u, outOffset) {
+  return {
+    x: edge.A[0] + edge.dirX * u + edge.outX * outOffset,
+    z: edge.A[1] + edge.dirZ * u + edge.outZ * outOffset,
+    rotY: Math.atan2(-edge.dirZ, edge.dirX),
+  };
+}
+
+/** Panel seng 60 mm: box tipis dengan UV metrik (v = tinggi dunia, tidak putus antar panel). */
+function addPanel(parent, edge, u0, u1, v0, v1, thickness, material) {
+  const w = u1 - u0;
+  const hh = v1 - v0;
+  if (w <= 0.004 || hh <= 0.004) return null;
+  const pos = placeOnEdge(edge, (u0 + u1) / 2, -thickness / 2);
+  const mesh = addBox(
+    parent,
+    material,
+    w,
+    hh,
+    thickness,
+    pos.x,
+    (v0 + v1) / 2,
+    pos.z,
+    pos.rotY,
+  );
+  // UV vertikal digeser ke tinggi dunia supaya profil seng menyambung mulus
+  const geo = mesh.geometry;
+  const nor = geo.attributes.normal;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    if (Math.abs(nor.getY(i)) <= 0.5) uv.setY(i, uv.getY(i) + (v0 + v1) / 2);
+  }
+  uv.needsUpdate = true;
+  return mesh;
+}
+
+/** Kulit dinding 2 warna: panel dipecah pada garis tengah tinggi. */
+function addSkin(parent, edge, u0, u1, v0, v1, t, band, mats) {
+  const cut = clamp(band, v0, v1);
+  addPanel(parent, edge, u0, u1, v0, cut, t, mats.sheetBottom);
+  addPanel(parent, edge, u0, u1, cut, v1, t, mats.sheetTop);
+}
+
+/** Balok rangka di luar permukaan panel. */
+function addBeam(parent, edge, u0, u1, v0, v1, depth, material, outOffset) {
+  const w = u1 - u0;
+  const hh = v1 - v0;
+  if (w <= 0.004 || hh <= 0.004) return null;
+  const pos = placeOnEdge(edge, (u0 + u1) / 2, outOffset);
+  return addBox(parent, material, w, hh, depth, pos.x, (v0 + v1) / 2, pos.z, pos.rotY);
+}
+
+function addOpeningTrim(parent, edge, o, t, f, mats, options = {}) {
+  const fw = Math.max(0.05, Math.min(0.07, f + 0.005));
+  const depth = t + 0.024;
+  const inset = -t / 2; // kusen di tengah ketebalan dinding
+  const ring = [
+    [o.u0, o.u0 + fw, o.v0, o.v1],
+    [o.u1 - fw, o.u1, o.v0, o.v1],
+    [o.u0 + fw, o.u1 - fw, o.v1 - fw, o.v1],
+    [o.u0 + fw, o.u1 - fw, o.v0, o.v0 + fw],
+  ];
+  for (const [u0, u1, v0, v1] of ring) {
+    addBeam(parent, edge, u0, u1, v0, v1, depth, mats.holo, inset);
+  }
+
+  // isi bukaan: kaca tembus pandang, atau panel seng sama seperti dinding
+  const gw = o.u1 - o.u0 - 2 * fw + 0.01;
+  const gh = o.v1 - o.v0 - 2 * fw + 0.01;
+  if (gw > 0.05 && gh > 0.05) {
+    const pos = placeOnEdge(edge, (o.u0 + o.u1) / 2, inset);
+    const panel = addBox(
+      parent,
+      options.panel ?? mats.glass,
+      gw,
+      gh,
+      options.panel ? 0.02 : 0.012,
+      pos.x,
+      (o.v0 + o.v1) / 2,
+      pos.z,
+      pos.rotY,
+    );
+    panel.castShadow = Boolean(options.panel);
+  }
+
+  // mullion vertikal untuk jendela lebar
+  if (options.mullions) {
+    const count = Math.max(0, options.mullions);
+    for (let i = 1; i <= count; i++) {
+      const u = o.u0 + ((o.u1 - o.u0) * i) / (count + 1);
+      addBeam(
+        parent,
+        edge,
+        u - 0.022,
+        u + 0.022,
+        o.v0 + fw,
+        o.v1 - fw,
+        t + 0.018,
+        mats.holoLight,
+        inset,
+      );
+    }
+  }
+
+  if (options.handle) {
+    const pos = placeOnEdge(edge, options.handle.u, t / 2 + 0.032);
+    addBox(
+      parent,
+      mats.holo,
+      0.035,
+      options.handle.height ?? 0.3,
+      0.035,
+      pos.x,
+      options.handle.v,
+      pos.z,
+      pos.rotY,
+    );
+  }
+}
+
+function buildWallEdge(parent, edge, h, t, f, mats, openings, options = {}) {
+  const list = openings.slice().sort((x, y) => x.u0 - y.u0);
+  const band = h / 2; // garis warna: setengah bawah hitam doff, setengah atas sage
+  // openTop: dinding hanya setengah tinggi (bukaan bar ke atas, mis. S6)
+  const openTop = options.openTop === true;
+  const skinTop = openTop ? band : h;
+  let cursor = 0;
+
+  for (const o of list) {
+    const u0 = clamp(o.u0, 0, edge.len);
+    const u1 = clamp(o.u1, 0, edge.len);
+    const v1 = Math.min(o.v1, skinTop);
+    if (u0 - cursor > 0.004) addSkin(parent, edge, cursor, u0, 0, skinTop, t, band, mats);
+    if (o.v0 > 0.004 && o.v0 < skinTop - 0.004) {
+      addSkin(parent, edge, u0, u1, 0, o.v0, t, band, mats);
+    }
+    if (v1 < skinTop - 0.004) addSkin(parent, edge, u0, u1, v1, skinTop, t, band, mats);
+    cursor = Math.max(cursor, u1);
+  }
+  if (edge.len - cursor > 0.004) {
+    addSkin(parent, edge, cursor, edge.len, 0, skinTop, t, band, mats);
+  }
+
+  // balok atas & bawah (di luar permukaan panel)
+  const railOffset = f / 2 + 0.001;
+  addBeam(parent, edge, 0, edge.len, FLOOR_THICKNESS, FLOOR_THICKNESS + f, f, mats.holo, railOffset);
+  addBeam(parent, edge, 0, edge.len, h - f, h, f, mats.holo, railOffset);
+
+  // garis aksen mustard tepat di garis dua warna (sentuhan retro), terputus di
+  // bukaan yang melewati garis itu (mis. pintu S4). Dinding bukaan (S6) dilewati
+  // karena tepinya sudah ditutup balok holo.
+  if (!openTop) {
+    let cur = 0;
+    const segs = [];
+    for (const o of list) {
+      if (o.v0 >= band - 0.02 || o.v1 <= band + 0.02) continue; // tidak memotong garis
+      segs.push([cur, clamp(o.u0, 0, edge.len)]);
+      cur = Math.max(cur, clamp(o.u1, 0, edge.len));
+    }
+    segs.push([cur, edge.len]);
+    for (const [u0, u1] of segs) {
+      if (u1 - u0 > 0.05) {
+        addBeam(parent, edge, u0, u1, band - 0.014, band + 0.014, 0.012, mats.trim, 0.006);
+      }
+    }
+  }
+
+  // tutup atas dinding setengah tinggi (tepi bukaan bar)
+  if (openTop) {
+    const capH = Math.max(0.04, f * 0.8);
+    addBeam(
+      parent,
+      edge,
+      0,
+      edge.len,
+      band - capH + 0.006,
+      band + 0.006,
+      t + 0.03,
+      mats.holo,
+      -t / 2,
+    );
+  }
+
+  // tiang/stud vertikal tiap ~1,2 m (lewati area bukaan)
+  const studW = f * 0.9;
+  const studTop = openTop ? band : h;
+  for (let u = options.studs === false ? edge.len : 1.1; u < edge.len - 0.35; u += 1.15) {
+    const blocked = list.some((o) => u > o.u0 - 0.08 && u < o.u1 + 0.08);
+    if (blocked) continue;
+    const pos = placeOnEdge(edge, u, Math.max(studW, f) * 0.42);
+    addBox(
+      parent,
+      mats.holo,
+      studW,
+      studTop - FLOOR_THICKNESS,
+      studW,
+      pos.x,
+      (studTop + FLOOR_THICKNESS) / 2,
+      pos.z,
+      pos.rotY,
+    );
+  }
+}
+
+/**
+ * Daun dinding atas (pita sage) dibuka ke atas: berengsel di ambang atas,
+ * miring keluar sebagai kanopi di atas bukaan bar, ditahan dua batang penyokong.
+ */
+function buildAwning(parent, edge, h, t, f, mats) {
+  const depth = 2.0; // kanopi depan: menjorok 2 m dari dinding
+  const len = edge.len;
+  // hampir mendatar: daun atas jadi kanopi lebar yang menjorok ke depan
+  const angle = THREE.MathUtils.degToRad(82);
+  const hingeOut = f + 0.006; // tepat di luar balok ambang atas
+
+  const hinge = placeOnEdge(edge, 0, hingeOut);
+  const g = new THREE.Group();
+  g.name = 'awning';
+  g.position.set(hinge.x, h - 0.004, hinge.z);
+  g.rotation.y = hinge.rotY;
+  parent.add(g);
+
+  // daun kanopi: x 0..len, gantung ke bawah dari engsel, tebal ke dalam
+  const panel = new THREE.Group();
+  panel.rotation.x = -angle;
+  g.add(panel);
+
+  // muka atas kanopi hitam (silhouette gelap), seperti atap kios di referensi
+  addBox(panel, mats.canopy, len - 0.02, depth - 0.02, t, len / 2, -depth / 2, -t / 2);
+
+  // langit-langit kayu di sisi bawah kanopi (warm wood soffit ala referensi)
+  addBox(panel, mats.soffit, len - 0.16, depth - 0.14, 0.012, len / 2, -depth / 2, -t - 0.007);
+  // strip lampu hangat di tepi luar soffit
+  addBox(panel, mats.bulb, len - 0.24, 0.016, 0.02, len / 2, -depth + 0.075, -t - 0.021);
+  // lis hitam tipis di tepi dalam soffit
+  addBox(panel, mats.holo, len - 0.1, 0.04, 0.03, len / 2, -0.03, -t - 0.02);
+
+  // rangka tepi daun kanopi
+  addBox(panel, mats.holo, 0.055, depth, t + 0.014, 0.0275, -depth / 2, -t / 2);
+  addBox(panel, mats.holo, 0.055, depth, t + 0.014, len - 0.0275, -depth / 2, -t / 2);
+  addBox(panel, mats.holo, len - 0.1, 0.055, t + 0.014, len / 2, -depth + 0.0275, -t / 2);
+  // tanpa rusuk melintang di tengah kanopi (batang besi di bawah soffit)
+
+  // tanpa tabung engsel melintang di ambang: batang besi itu menonjol di
+  // atas bukaan bar (permintaan: hilangkan)
+
+  // lampu bulat hangat di bawah soffit kanopi
+  for (const u of [0.2, 0.4, 0.6, 0.8]) {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), mats.bulb);
+    bulb.position.set(len * u, -depth * 0.55, -t - 0.045);
+    bulb.castShadow = false;
+    panel.add(bulb);
+  }
+
+  // dua penyokong dari ambang bukaan ke bawah daun kanopi
+  const s = 0.45;
+  const reach = hingeOut + s * depth * Math.sin(angle);
+  const dropY = h - 0.004 - s * depth * Math.cos(angle);
+  for (const u of [0.32, len - 0.32]) {
+    const base = placeOnEdge(edge, u, 0.02);
+    const tip = placeOnEdge(edge, u, reach);
+    addRod(
+      parent,
+      mats.holo,
+      new THREE.Vector3(base.x, h / 2 + 0.03, base.z),
+      new THREE.Vector3(tip.x, dropY - 0.02, tip.z),
+      0.016,
+    );
+  }
+}
+
+/**
+ * Wordmark di fasad depan (S6): huruf balok berdiri di atas bibir atap,
+ * TANPA papan/bingkai belakang dan tanpa teks tambahan. Bidang hurufnya
+ * berlatar transparan, jadi yang terlihat hanya tulisannya.
+ */
+function buildFrontSign(parent, edge, h, t, mats) {
+  const { w: signW, h: signH } = frontSignSize(edge.len);
+  const y0 = h + 0.1; // pangkal huruf, sedikit di atas garis atap
+  const yc = y0 + signH / 2;
+  const out = t / 2 + 0.06;
+  const mid = edge.len / 2;
+
+  // bidang huruf menghadap keluar (tanpa papan di belakangnya)
+  const face = placeOnEdge(edge, mid, out);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), mats.sign);
+  mesh.position.set(face.x, yc, face.z);
+  mesh.rotation.y = face.rotY;
+  mesh.castShadow = false;
+  parent.add(mesh);
+
+  // dua kaki tipis dari bibir atap ke dasar huruf
+  for (const u of [mid - signW * 0.3, mid + signW * 0.3]) {
+    const p = placeOnEdge(edge, u, out - 0.03);
+    addBox(parent, mats.holo, 0.035, y0 - h, 0.035, p.x, (h + y0) / 2, p.z, p.rotY);
+  }
+}
+
+/* ------------------------------------------------------------ kode sisi */
+
+/** Sisi fasad depan (sisi panjang 5,5 m): bukaan bar + kanopi + papan nama. */
+const FRONT_EDGE = 5;
+
+/** Ukuran wordmark fasad depan; rasionya 4:1 mengikuti canvas tekstur. */
+function frontSignSize(edgeLen) {
+  const w = Math.min(2.8, edgeLen * 0.52);
+  return { w, h: w / 4 };
+}
+
+/** Nama tiap sisi mengikuti urutan poligon tapak (S1..S6). */
+const SIDE_NAMES = [
+  'samping · kasir + PPOB',
+  'ujung kanan · area PPOB',
+  'lekuk dalam',
+  'sisi masuk · pintu · deck',
+  'ujung belakang · dapur',
+  'depan · bukaan bar',
+];
+
+function fmtLen(v) {
+  return `${v.toFixed(2).replace('.', ',')} m`;
+}
+
+/** Label kode sisi (sprite) melayang di luar tiap dinding, sejajar tepi atas. */
+function addSideLabels(parent, edges, h, mats, labelY = () => h + 0.34) {
+  return edges.map((edge, i) => {
+    const code = `S${i + 1}`;
+    const pos = placeOnEdge(edge, edge.len / 2, 0.62);
+    const sprite = new THREE.Sprite(mats.sideLabel(code, fmtLen(edge.len)));
+    const w = 0.74;
+    sprite.scale.set(w, w * (200 / 340), 1);
+    sprite.position.set(pos.x, labelY(i), pos.z);
+    sprite.name = `side-${code}`;
+    parent.add(sprite);
+    return { code, name: SIDE_NAMES[i], length: edge.len };
+  });
+}
+
+/* ------------------------------------------------------------------ badan */
+
+export function buildModel(rawParams, mats) {
+  const p = normalizeParams(rawParams);
+  const group = new THREE.Group();
+  group.name = 'coffehub';
+
+  const a = p.mainLength;
+  const b = p.mainWidth;
+  const c = p.sideWidth;
+  const d = b + p.sideLength;
+  const h = p.height;
+  const t = p.wallThickness;
+  const f = p.frameSize;
+
+  const pts = footprintPoints(p);
+  const innerPts = offsetPolygon(pts, t);
+  const area = polygonArea(pts);
+  const innerArea = polygonArea(innerPts);
+  const clearHeight = h - FLOOR_THICKNESS - ROOF_THICKNESS;
+
+  // alas / lantai 100 mm (sedikit menonjol sebagai plint)
+  addSlab(group, offsetPolygon(pts, -0.02), FLOOR_THICKNESS, 0, mats.plinth);
+  // finish lantai dalam (kayu)
+  addFloorFinish(group, innerPts, FLOOR_THICKNESS + 0.003, mats.floor);
+
+  // --- bukaan
+  const doorW = Math.min(0.95, p.sideLength * 0.45);
+  const doorU0 = Math.min(0.72, (p.sideLength - doorW) / 2);
+  const doorU1 = doorU0 + doorW;
+  const doorV0 = FLOOR_THICKNESS;
+  const doorV1 = Math.min(h - 0.14, FLOOR_THICKNESS + 1.95);
+
+  const doorRect = { u0: doorU0, u1: doorU1, v0: doorV0, v1: doorV1 };
+
+  const edges = pts.map((A, i) => makeEdge(A, pts[(i + 1) % pts.length]));
+  // jendela bulat tembus pandang di S1 (bukaan selebar diameter, setinggi dinding)
+  const porthole = { r: 0.42, u: a * 0.24, y: Math.min(1.34, h - 0.42 - 0.14) };
+
+  // jendela layanan PPOB di ujung S2: kotak, tembus pandang, di atas meja kasir
+  const s2Len = Math.hypot(...sub2(pts[2], pts[1]));
+  const ppobWin = {
+    u0: s2Len / 2 - 0.49,
+    u1: s2Len / 2 + 0.49,
+    v0: h * 0.55,
+    v1: h * 0.85,
+  };
+
+  const openings = [
+    [
+      { u0: porthole.u - porthole.r, u1: porthole.u + porthole.r, v0: 0, v1: h },
+      { u0: a * 0.5, u1: a, v0: 0, v1: h },
+    ],
+    [{ u0: 0, u1: s2Len, v0: 0, v1: h }],
+    [],
+    [doorRect],
+    [],
+    [],
+  ];
+
+  // S6 (indeks 5, sisi panjang kiri) dibuka ke atas; pita atasnya jadi kanopi.
+  // S1, S2, S3, S4, dan S5 dibiarkan bersih tanpa tiang bantu di tengah dinding;
+  // tinggal tiang sudut + balok rangka yang menahan panel.
+  const OPEN_TOP_EDGES = new Set([FRONT_EDGE]);
+  const NO_STUD_EDGES = new Set([0, 1, 2, 3, 4]);
+  edges.forEach((edge, i) =>
+    buildWallEdge(group, edge, h, t, f, mats, openings[i], {
+      openTop: OPEN_TOP_EDGES.has(i),
+      studs: !NO_STUD_EDGES.has(i),
+    }),
+  );
+  for (const i of OPEN_TOP_EDGES) buildAwning(group, edges[i], h, t, f, mats);
+
+  // tiang sudut 80x80 di setiap titik poligon
+  const post = Math.max(0.08, f);
+  for (const [x, z] of pts) {
+    addBox(
+      group,
+      mats.holo,
+      post,
+      h - FLOOR_THICKNESS,
+      post,
+      x,
+      (h + FLOOR_THICKNESS) / 2,
+      z,
+    );
+  }
+
+  // jendela bulat tunggal di sisi kiri (tembus pandang) + kusen pintu
+  buildRoundWindow(group, edges[0], h, t, mats, porthole);
+  // pintu belakang (S4) memakai seng cat seperti dinding, bukan kaca
+  addOpeningTrim(group, edges[3], doorRect, t, f, mats, {
+    handle: { u: doorU1 - 0.13, v: doorV0 + 0.92, height: 0.34 },
+    panel: mats.sheetBottom,
+  });
+
+  // --- rangka atap + seng atap (bisa disembunyikan)
+  const roof = new THREE.Group();
+  roof.name = 'roof';
+  addSlab(roof, pts, ROOF_THICKNESS, h - ROOF_THICKNESS, mats.roofSheet);
+  // bibir atap hitam tebal mengelilingi seng (silhouette kios di referensi)
+  const fascia = Math.max(0.05, f * 0.92);
+  for (const edge of edges) {
+    addBeam(roof, edge, 0, edge.len, h - 0.015, h + fascia - 0.015, fascia, mats.holo, f / 2 + 0.002);
+  }
+  // tanpa rusuk/purlin melintang di bawah atap: batang besi itu terlihat
+  // menggantung di ruang bar (permintaan: hilangkan)
+  group.add(roof);
+
+  // --- kode sisi S1..S6 (label S6 dinaikkan agar tidak menutupi papan nama)
+  const signSize = frontSignSize(edges[FRONT_EDGE].len);
+  const sides = addSideLabels(group, edges, h, mats, (i) =>
+    i === FRONT_EDGE ? h + 0.1 + signSize.h + 0.42 : h + 0.34,
+  );
+
+  // --- interior: kasir · bar · dapur, sekat + ruang PPOB di lengan utama
+  buildInterior(group, p, mats, t);
+  buildInteriorLining(group, p, mats, { doorU0, doorU1 });
+  buildPartition(group, p, mats);
+  buildKitchen(group, p, mats);
+  buildBarista(group, p, mats);
+  buildCashier(group, p, mats);
+  buildPpob(group, p, mats);
+  buildPpobPaint(group, edges, p, mats, ppobWin);
+
+  // --- deck pintu (S4), lalu papan nama di fasad depan (S6)
+  buildEntrance(group, p, mats, { doorU0, doorU1, doorW, h, t });
+  buildFrontSign(group, edges[FRONT_EDGE], h, t, mats);
+  buildFrontYard(group, edges[FRONT_EDGE], h, mats);
+
+  // --- wastafel luar di ujung belakang (S5, sisi dapur)
+  buildWashStation(group, edges[4], h, mats);
+
+  // cahaya hangat di bawah kanopi depan
+  const glowAt = placeOnEdge(edges[FRONT_EDGE], edges[FRONT_EDGE].len / 2, 0.5);
+  const glow = new THREE.PointLight(0xffb173, 3.0, 5.0, 2);
+  glow.position.set(glowAt.x, h - 0.32, glowAt.z);
+  group.add(glow);
+
+  // --- kontainer diangkat 300 mm: semua bagian kontainer (dinding, atap,
+  // interior, deck) naik, sementara gravel dan dudukan beton tetap di tanah.
+  for (const child of [...group.children]) {
+    if (
+      child.name === 'yard-pad' ||
+      child.name === 'yard-ground' ||
+      child.name === 'grade-base' ||
+      child.name === 'wash-station'
+    )
+      continue;
+    child.position.y += BASE_LIFT;
+  }
+  buildFootings(group, pts, edges, mats);
+
+  const metrics = {
+    width: Math.max(a, d),
+    depth: Math.min(a, d),
+    height: h,
+    area,
+    volume: innerArea * Math.max(0.2, clearHeight),
+    frameMm: Math.round(f * 1000),
+    wallMm: Math.round(t * 1000),
+  };
+
+  group.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const transparent = Array.isArray(obj.material)
+      ? obj.material.some((m) => m.transparent)
+      : obj.material.transparent;
+    obj.castShadow = !transparent;
+    obj.receiveShadow = true;
+  });
+
+  // footprint dipakai lanskap untuk menyembunyikan pohon yang benar-benar
+  // menabrak tapak bangunan (bukan seluruh bounding box termasuk deck/tanda)
+  group.userData = { metrics, roof, params: p, sides, footprint: pts };
+  return group;
+}
+
+/* --------------------------------------------------------------- interior */
+
+function buildInterior(parent, p, mats, t) {
+  const y0 = FLOOR_THICKNESS;
+  const a = p.mainLength;
+  const b = p.mainWidth;
+  const c = p.sideWidth;
+  const d = b + p.sideLength;
+
+  // --- counter bar S6 memakai kedalaman bar yang sama
+  const barDepth = Math.min(0.52, b * 0.36);
+
+  // --- bar counter di sepanjang bukaan S6, penuh dari depan sampai belakang
+  const bar6Z0 = -(t + barDepth + 0.06);
+  const bar6Z1 = Math.min(-(d - t), bar6Z0 - 0.8);
+  const bar6Len = bar6Z0 - bar6Z1;
+  const bar6Zc = (bar6Z0 + bar6Z1) / 2;
+  const bar6BodyH = 0.92;
+  const bar6Depth = 0.37;
+  const bar6TopDepth = 0.5;
+
+  addBox(
+    parent,
+    mats.counterBody,
+    bar6Depth,
+    bar6BodyH,
+    bar6Len,
+    t + bar6Depth / 2,
+    y0 + bar6BodyH / 2,
+    bar6Zc,
+  );
+  addBox(
+    parent,
+    mats.counterTop,
+    bar6TopDepth,
+    0.05,
+    bar6Len + 0.02,
+    t - 0.03 + bar6TopDepth / 2,
+    y0 + bar6BodyH + 0.025,
+    bar6Zc,
+  );
+
+  // --- counter bar kedua di LUAR kontainer: papan lipat yang melayang,
+  // menempel di dinding tanpa kaki/penopang/penyangga bawah, supaya bisa
+  // dilipat ke atas seperti meja lipat.
+  const outTopY = y0 + bar6BodyH + 0.025;
+  addBox(
+    parent,
+    mats.counterTop,
+    bar6TopDepth,
+    0.05,
+    bar6Len + 0.02,
+    -bar6TopDepth / 2,
+    outTopY,
+    bar6Zc,
+  );
+  // engsel tipis di tepi dalam (menempel dinding), bukan penopang
+  addBox(parent, mats.holo, 0.04, 0.07, bar6Len + 0.02, -0.02, outTopY - 0.005, bar6Zc);
+
+  // --- peralatan bar (mesin espresso, grinder, cangkir, sirup)
+  buildBarEquipment(parent, mats, 0.25, bar6Z0, y0 + bar6BodyH + 0.05);
+
+  // --- lampu gantung hangat: satu di area bar, satu di dapur (ujung kiri)
+  addPendant(parent, mats, c / 2, -(d - t - 0.42), p.height, 1.58);
+  addPendant(parent, mats, t + 0.32, bar6Zc, p.height, 1.5);
+}
+
+/**
+ * Lapis kayu hangat pada dinding dalam lengan samping, supaya pandangan dari
+ * bukaan bar tidak lagi menembus seng hijau (interior gelap-kayu ala referensi).
+ */
+function buildInteriorLining(parent, p, mats, { doorU0, doorU1 }) {
+  const b = p.mainWidth;
+  const c = p.sideWidth;
+  const d = b + p.sideLength;
+  const t = p.wallThickness;
+  const yBottom = 1.0;
+  const yTop = p.height - 0.02;
+  const yMid = (yBottom + yTop) / 2;
+  const hh = yTop - yBottom;
+
+  // dinding S4 (x = c) dari dalam, dilewati di area pintu
+  const doorZ0 = -(b + doorU0);
+  const doorZ1 = -(b + doorU1);
+  const segs = [
+    [-b + 0.005, doorZ0 - 0.012],
+    [doorZ1 + 0.012, -d + 0.005],
+  ];
+  for (const [z0, z1] of segs) {
+    const len = Math.abs(z1 - z0);
+    if (len < 0.03) continue;
+    addBox(
+      parent,
+      mats.soffit,
+      0.012,
+      hh,
+      len,
+      c - t - 0.006,
+      yMid,
+      (z0 + z1) / 2,
+    );
+  }
+
+  // dinding S5 (z = -d) dari dalam
+  addBox(
+    parent,
+    mats.soffit,
+    Math.max(0.2, c - 2 * t - 0.02),
+    hh,
+    0.012,
+    c / 2,
+    yMid,
+    -d + t + 0.006,
+  );
+}
+
+/* ------------------------------------------------------------ zona fungsi */
+
+/**
+ * Tiga fungsi kios (kiri -> kanan): kasir di ujung kiri lengan samping,
+ * barista di tengah agak ke kanan, dapur di lengan utama (kanan). Lengan
+ * utama dibagi dua oleh sekat: dapur di sisi kiri, ruang usaha PPOB di sisi
+ * kanan, dihubungkan pintu dengan jendela kaca kotak.
+ */
+
+/** Posisi sekat: tepat di tengah sisi S1 (setengah panjang lengan utama). */
+function partitionX(p) {
+  return p.mainLength * 0.5;
+}
+
+/** Bidang tipis bertekstur (livery, poster, papan zona). */
+function addPlate(parent, material, w, h, x, y, z, rotY = 0) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotY;
+  mesh.castShadow = false;
+  parent.add(mesh);
+  return mesh;
+}
+
+/** Sekat dapur <-> PPOB + satu tiang pemisah di tengah sisi S1. */
+function buildPartition(parent, p, mats) {
+  const t = p.wallThickness;
+  const xP = partitionX(p);
+  const yBot = FLOOR_THICKNESS;
+  const yTop = p.height - ROOF_THICKNESS - 0.006;
+  const th = Math.max(0.05, Math.min(0.075, t * 1.15));
+  const zA = -t;
+  const zB = -(p.mainWidth - t);
+  const span = Math.abs(zA - zB);
+  const doorW = Math.min(0.64, span - 0.62);
+  const doorC = (zA + zB) / 2;
+  const dz0 = doorC + doorW / 2;
+  const dz1 = doorC - doorW / 2;
+  const dy1 = yBot + 1.74;
+
+  const panel = (z0, z1, y0, y1) => {
+    addBox(parent, mats.soffit, th, y1 - y0, Math.abs(z1 - z0), xP, (y0 + y1) / 2, (z0 + z1) / 2);
+  };
+  panel(zA, dz0, yBot, yTop);
+  panel(dz1, zB, yBot, yTop);
+  panel(dz0, dz1, dy1, yTop);
+
+  // satu-satunya tiang pemisah: menumpu ujung sekat di tengah sisi S1
+  addBox(parent, mats.holo, 0.07, yTop - yBot, 0.07, xP, (yBot + yTop) / 2, -t - 0.045);
+
+  // kusen pintu penghubung
+  for (const z of [dz0, dz1]) {
+    addBox(parent, mats.holo, th + 0.02, dy1 - yBot + 0.03, 0.035, xP, (yBot + dy1) / 2, z);
+  }
+  addBox(parent, mats.holo, th + 0.02, 0.04, doorW + 0.06, xP, dy1 + 0.02, doorC);
+
+  // daun pintu dengan jendela kaca kotak, terbuka sedikit ke arah PPOB
+  const leafW = doorW - 0.04;
+  const leafH = dy1 - yBot - 0.03;
+  const leaf = new THREE.Group();
+  leaf.position.set(xP, yBot + leafH / 2 + 0.01, dz1 + 0.02);
+  leaf.rotation.y = THREE.MathUtils.degToRad(27);
+  parent.add(leaf);
+
+  const lz = leafW / 2;
+  addBox(leaf, mats.soffit, 0.042, leafH, leafW, 0, 0, lz);
+
+  // jendela kaca kotak di daun pintu
+  const gy = 0.44;
+  const gs = 0.30;
+  const bar = 0.035;
+  const pane = addBox(leaf, mats.glass, 0.012, gs, gs, 0, gy, lz);
+  pane.castShadow = false;
+  addBox(leaf, mats.holo, 0.05, bar, gs + 2 * bar, 0, gy + gs / 2 + bar / 2, lz);
+  addBox(leaf, mats.holo, 0.05, bar, gs + 2 * bar, 0, gy - gs / 2 - bar / 2, lz);
+  for (const dz of [-1, 1]) {
+    addBox(leaf, mats.holo, 0.05, gs, bar, 0, gy, lz + dz * (gs / 2 + bar / 2));
+  }
+
+  // gagang pintu
+  addBox(leaf, mats.holo, 0.03, 0.16, 0.025, 0.045, 0, leafW - 0.07);
+}
+
+/** Dapur: ujung kiri lengan samping, counter stainless di dinding S5. */
+function buildKitchen(parent, p, mats) {
+  const t = p.wallThickness;
+  const c = p.sideWidth;
+  const d = p.mainWidth + p.sideLength;
+  const y0 = FLOOR_THICKNESS;
+  const bodyH = 0.86;
+  const topY = y0 + bodyH + 0.05;
+  const zW = -(d - t); // muka dalam dinding S5
+
+  // counter mulai setelah counter bar S6 (kedalaman 0,5 m)
+  const cx0 = t + 0.5;
+  const cx1 = c - t - 0.03;
+  const cw = (cx0 + cx1) / 2;
+
+  addBox(parent, mats.counterBody, cx1 - cx0 - 0.04, bodyH, 0.44, cw, y0 + bodyH / 2, zW + 0.23);
+  addBox(parent, mats.steel, cx1 - cx0, 0.05, 0.52, cw, topY - 0.025, zW + 0.26);
+
+  // bak cuci + kran
+  const sx = cx0 + 0.19;
+  const sz = zW + 0.28;
+  addBox(parent, mats.holo, 0.32, 0.01, 0.28, sx, topY + 0.003, sz);
+  for (const dz of [-1, 1]) {
+    addBox(parent, mats.steel, 0.38, 0.02, 0.02, sx, topY + 0.014, sz + dz * 0.15);
+  }
+  for (const dx of [-1, 1]) {
+    addBox(parent, mats.steel, 0.02, 0.02, 0.32, sx + dx * 0.18, topY + 0.014, sz);
+  }
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.30, 10), mats.steel);
+  stem.position.set(sx, topY + 0.15, zW + 0.10);
+  parent.add(stem);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.20, 10), mats.steel);
+  spout.rotation.x = Math.PI / 2;
+  spout.position.set(sx, topY + 0.30, zW + 0.19);
+  parent.add(spout);
+
+  // kompor + panci + wajan
+  const hx = cx1 - 0.26;
+  const hz = zW + 0.27;
+  addBox(parent, mats.holo, 0.42, 0.01, 0.44, hx, topY + 0.005, hz);
+  for (const dx of [-0.10, 0.10]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.008, 8, 24), mats.steel);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(hx + dx, topY + 0.014, hz);
+    parent.add(ring);
+  }
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.09, 0.13, 20), mats.steel);
+  pot.position.set(hx - 0.10, topY + 0.08, hz);
+  parent.add(pot);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.103, 0.103, 0.012, 20), mats.holo);
+  lid.position.set(hx - 0.10, topY + 0.15, hz);
+  parent.add(lid);
+  const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.045, 20), mats.holo);
+  pan.position.set(hx + 0.12, topY + 0.03, hz);
+  parent.add(pan);
+
+  // hood + cerobong + panel belakang kompor
+  addBox(parent, mats.steel, 0.52, 0.13, 0.46, hx, topY + 0.53, zW + 0.25);
+  addBox(parent, mats.steel, 0.20, 0.32, 0.20, hx, topY + 0.75, zW + 0.25);
+  addBox(parent, mats.steel, 0.56, 0.46, 0.012, hx, topY + 0.28, zW + 0.012);
+
+  // kulkas bawah counter + gagang (di bawah bak cuci)
+  addBox(parent, mats.steel, 0.36, 0.6, 0.012, sx + 0.02, y0 + 0.42, zW + 0.456);
+  const fridgeHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.26, 8), mats.holo);
+  fridgeHandle.position.set(sx + 0.20, y0 + 0.42, zW + 0.48);
+  parent.add(fridgeHandle);
+
+  // papan zona di muka counter bar, ujung kiri
+  addPlate(parent, mats.zonePlate('DAPUR'), 0.34, 0.13, t - 0.006, 0.72, -5.06, -Math.PI / 2);
+}
+
+/** Barista: mesin espresso, grinder, cangkir di counter S6 kanan-tengah. */
+function buildBarista(parent, p, mats) {
+  const t = p.wallThickness;
+  const topY = FLOOR_THICKNESS + 0.92 + 0.05;
+  const cx = t + 0.22;
+  const mz = -(p.mainWidth + 0.55);
+
+  addBox(parent, mats.machine, 0.30, 0.26, 0.44, cx, topY + 0.13, mz);
+  addBox(parent, mats.machine, 0.34, 0.03, 0.48, cx, topY + 0.275, mz);
+  addBox(parent, mats.accent, 0.02, 0.07, 0.40, cx - 0.16, topY + 0.19, mz);
+
+  // dua group head + portafilter menghadap jalan
+  for (const dz of [-0.11, 0.11]) {
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 16), mats.holo);
+    head.rotation.z = Math.PI / 2;
+    head.position.set(cx - 0.17, topY + 0.10, mz + dz);
+    parent.add(head);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.05, 10), mats.machine);
+    spout.position.set(cx - 0.17, topY + 0.04, mz + dz);
+    parent.add(spout);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.11, 8), mats.counterBody);
+    handle.rotation.z = Math.PI / 2;
+    handle.position.set(cx - 0.09, topY + 0.085, mz + dz);
+    parent.add(handle);
+  }
+  addBox(parent, mats.holoLight, 0.16, 0.02, 0.34, cx - 0.15, topY + 0.01, mz);
+
+  // steam wand
+  const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.18, 8), mats.machine);
+  wand.position.set(cx - 0.12, topY + 0.15, mz + 0.23);
+  wand.rotation.z = 0.3;
+  parent.add(wand);
+
+  // grinder + hopper
+  addBox(parent, mats.counterBody, 0.18, 0.30, 0.20, cx, topY + 0.15, mz - 0.42);
+  const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.13, 16), mats.holo);
+  hopper.position.set(cx, topY + 0.37, mz - 0.42);
+  parent.add(hopper);
+
+  // cangkir + pitcher
+  for (let i = 0; i < 3; i++) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.026, 0.055, 14), mats.cup);
+    cup.position.set(cx + 0.06, topY + 0.028, mz + 0.34 + i * 0.085);
+    parent.add(cup);
+  }
+  const pitcher = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.042, 0.12, 14), mats.machine);
+  pitcher.position.set(cx + 0.09, topY + 0.06, mz + 0.62);
+  parent.add(pitcher);
+
+  // papan zona di bawah mesin (papan kapur fasad ada di z = -2,75)
+  addPlate(parent, mats.zonePlate('BAR'), 0.34, 0.13, t - 0.006, 0.72, mz + 0.02, -Math.PI / 2);
+}
+
+/** Kasir: meja layanan di lengan utama (kanan), di bawah jendela bulat. */
+/**
+ * Tablet kasir di atas dudukannya (tanpa monitor komputer): alas bulat, leher
+ * pendek, lalu papan tablet yang dimiringkan sedikit. Layar menghadap +z lokal,
+ * jadi putar dengan `rotY` sesuai arah hadap meja.
+ */
+function addTablet(parent, mats, x, y, z, rotY = 0, tilt = 0.3) {
+  const g = new THREE.Group();
+  g.name = 'tablet-kasir';
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  parent.add(g);
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.014, 18), mats.holo);
+  base.position.y = 0.007;
+  g.add(base);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.2, 10), mats.holo);
+  neck.position.y = 0.11;
+  g.add(neck);
+
+  const frame = new THREE.Group();
+  frame.position.y = 0.235;
+  frame.rotation.x = -tilt; // sedikit dimiringkan ke belakang
+  g.add(frame);
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.275, 0.011), mats.holo);
+  frame.add(body);
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.178, 0.248, 0.006), mats.screen);
+  screen.position.z = 0.008;
+  frame.add(screen);
+
+  return g;
+}
+
+
+function buildCashier(parent, p, mats) {
+  const t = p.wallThickness;
+  const y0 = FLOOR_THICKNESS;
+  const bodyH = 0.9;
+  const topY = y0 + bodyH + 0.05;
+  const x0 = t + 0.06;
+  const x1 = partitionX(p) - 0.07;
+  const cx = (x0 + x1) / 2;
+  const zc = -t - 0.28;
+
+  // meja sepanjang dinding S1
+  addBox(parent, mats.counterBody, x1 - x0, bodyH, 0.40, cx, y0 + bodyH / 2, zc);
+  addBox(parent, mats.counterTop, x1 - x0 + 0.04, 0.05, 0.46, cx, topY - 0.025, -t - 0.23);
+
+  // POS: tablet di dudukannya, layar menghadap ruang
+  addTablet(parent, mats, 0.92, topY, -0.3, Math.PI);
+
+  // printer struk + kertas
+  addBox(parent, mats.counterBody, 0.22, 0.13, 0.20, 1.24, topY + 0.065, -0.30);
+  addBox(parent, mats.board, 0.16, 0.004, 0.05, 1.24, topY + 0.134, -0.30);
+
+  // mesin kartu + baki uang + gelas tips
+  addBox(parent, mats.counterBody, 0.13, 0.05, 0.10, 0.58, topY + 0.03, -0.28, 0.22);
+  addBox(parent, mats.screen, 0.09, 0.006, 0.06, 0.58, topY + 0.058, -0.28, 0.22);
+  addBox(parent, mats.holo, 0.24, 0.05, 0.16, 0.34, topY + 0.03, -0.30);
+  const tips = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.10, 14), mats.glass);
+  tips.position.set(0.34, topY + 0.05, -0.44);
+  tips.castShadow = false;
+  parent.add(tips);
+
+  // papan zona di muka counter bar dekat sudut kasir
+  addPlate(parent, mats.zonePlate('KASIR'), 0.34, 0.13, t - 0.006, 0.72, -1.05, -Math.PI / 2);
+}
+
+/** Ruang PPOB: meja kasir di bawah jendela layanan S2 + perangkat transaksi. */
+function buildPpob(parent, p, mats) {
+  const t = p.wallThickness;
+  const y0 = FLOOR_THICKNESS;
+  const xw = p.mainLength - t - 0.04;
+  const zA = -t;
+  const zB = -(p.mainWidth - t);
+  const bodyH = 0.92;
+  const topY = y0 + bodyH + 0.05;
+  const dz0 = zA - 0.24;
+  const dz1 = zB + 0.16;
+  const dx1 = xw;
+  const dx0 = xw - 0.48;
+  const dzc = (dz0 + dz1) / 2;
+
+  // meja layanan / counter transaksi
+  addBox(parent, mats.counterBody, 0.46, bodyH, dz0 - dz1, (dx0 + dx1) / 2, y0 + bodyH / 2, dzc);
+  addBox(parent, mats.counterTop, 0.52, 0.05, dz0 - dz1 + 0.06, dx1 - 0.26, topY - 0.025, dzc);
+
+  // tablet kasir di dudukannya, layar menghadap staf (arah -x)
+  const mz = dzc + 0.10;
+  addTablet(parent, mats, dx1 - 0.24, topY, mz, -Math.PI / 2);
+  addBox(parent, mats.holoLight, 0.28, 0.016, 0.12, dx0 + 0.13, topY + 0.008, mz);
+
+  // printer struk + mesin kartu di ujung meja dekat jendela
+  addBox(parent, mats.counterBody, 0.22, 0.14, 0.22, dx0 + 0.22, topY + 0.07, dz0 - 0.14);
+  addBox(parent, mats.board, 0.16, 0.004, 0.05, dx0 + 0.22, topY + 0.146, dz0 - 0.14);
+  addBox(parent, mats.counterBody, 0.13, 0.05, 0.09, dx0 + 0.42, topY + 0.03, dz0 - 0.10, 0.25);
+  addBox(parent, mats.screen, 0.09, 0.006, 0.06, dx0 + 0.42, topY + 0.06, dz0 - 0.10, 0.25);
+
+  // --- etalase kaca di atas meja: charger, powerbank, kabel, casing HP
+  const caseW = 0.42;
+  const caseD = 0.30;
+  const caseH = 0.26;
+  const caseY = topY + 0.02 + caseH / 2;
+  const cx = dx0 + 0.20;
+  const cz = dz1 + 0.24;
+  addBox(parent, mats.counterTop, caseW, 0.02, caseD, cx, topY + 0.01, cz);
+  addBox(parent, mats.glass, caseW - 0.01, caseH, 0.006, cx, caseY, cz + caseD / 2);
+  addBox(parent, mats.glass, caseW - 0.01, caseH, 0.006, cx, caseY, cz - caseD / 2);
+  addBox(parent, mats.glass, 0.006, caseH, caseD, cx - caseW / 2, caseY, cz);
+  addBox(parent, mats.glass, 0.006, caseH, caseD, cx + caseW / 2, caseY, cz);
+  addBox(parent, mats.glass, caseW, 0.006, caseD, cx, caseY + caseH / 2, cz);
+
+  const goods = [mats.accent, mats.board, mats.cup, mats.screen, mats.machine, mats.holoLight];
+  for (let i = 0; i < 6; i++) {
+    addBox(
+      parent,
+      goods[i],
+      0.09,
+      0.035,
+      0.07,
+      cx - 0.13 + (i % 3) * 0.13,
+      topY + 0.038,
+      cz - 0.06 + Math.floor(i / 3) * 0.12,
+    );
+  }
+
+  // --- rak paket pulsa / aksesoris di dinding S1
+  // rak display dipindah ke kanan jendela S1 supaya pandangan dari jendela
+  // tidak tertutup barang (lebar rak disesuaikan dengan sisa dinding)
+  const rackX = 2.69;
+  const rackY = 1.52;
+  addBox(parent, mats.holo, 0.46, 0.66, 0.018, rackX, rackY, -t - 0.011);
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 3; col++) {
+      addBox(
+        parent,
+        goods[(row * 2 + col) % goods.length],
+        0.10,
+        0.11,
+        0.014,
+        rackX - 0.135 + col * 0.135,
+        rackY + 0.22 - row * 0.145,
+        -t - 0.028,
+      );
+    }
+  }
+
+  // lampu LED + cahaya lembut di ruang PPOB
+  addBox(parent, mats.bulb, 0.5, 0.02, 0.32, (dx0 + dx1) / 2, p.height - ROOF_THICKNESS - 0.03, dzc);
+  const light = new THREE.PointLight(0xfff2dd, 2.2, 2.8, 2);
+  light.position.set((dx0 + dx1) / 2, 1.7, dzc);
+  parent.add(light);
+}
+
+/**
+ * Dinding area PPOB: seng bergelombang yang sama, hanya dicat oranye dengan
+ * les putih-biru tipis. Ujung S2 diberi jendela layanan kotak tembus pandang.
+ */
+function buildPpobPaint(parent, edges, p, mats, win) {
+  const h = p.height;
+  const t = p.wallThickness;
+  const bands = [
+    [0, h * 0.43, mats.sheetPpob],
+    [h * 0.43, h * 0.47, mats.sheetPpobWhite],
+    [h * 0.47, h * 0.51, mats.sheetPpobAccent],
+    [h * 0.51, h, mats.sheetPpob],
+  ];
+
+  const paint = (edge, u0, u1, v0, v1) => {
+    if (u1 - u0 < 0.01) return;
+    for (const [b0, b1, mat] of bands) {
+      const y0 = Math.max(v0, b0);
+      const y1 = Math.min(v1, b1);
+      if (y1 - y0 > 0.004) addPanel(parent, edge, u0, u1, y0, y1, t, mat);
+    }
+  };
+
+  // separuh kanan dinding S1 (mulai dari sekat), dengan jendela layanan kotak
+  // tembus pandang menghadap jalan di depan sisi S1
+  const s1 = edges[0];
+  const s1Win = {
+    // bentuk, ukuran, dan ketinggian sama dengan jendela layanan S2,
+    // dipusatkan pada separuh PPOB dinding S1 (dari sekat sampai sudut S2)
+    u0: p.mainLength * 0.75 - 0.49,
+    u1: p.mainLength * 0.75 + 0.49,
+    v0: h * 0.55,
+    v1: h * 0.85,
+  };
+  paint(s1, p.mainLength * 0.5, s1Win.u0, 0, h);
+  paint(s1, s1Win.u1, s1.len - 0.03, 0, h);
+  paint(s1, s1Win.u0, s1Win.u1, 0, s1Win.v0);
+  paint(s1, s1Win.u0, s1Win.u1, s1Win.v1, h);
+  // kusen + kaca jendela layanan S1 (tembus pandang)
+  addOpeningTrim(parent, s1, s1Win, t, p.frameSize, mats);
+
+  // ambang layanan di luar jendela S1
+  const ledge1 = placeOnEdge(s1, (s1Win.u0 + s1Win.u1) / 2, 0.10);
+  addBox(
+    parent,
+    mats.counterTop,
+    s1Win.u1 - s1Win.u0 + 0.14,
+    0.05,
+    0.22,
+    ledge1.x,
+    s1Win.v0 - 0.03,
+    ledge1.z,
+    ledge1.rotY,
+  );
+
+  // seluruh ujung S2, dengan lubang jendela layanan
+  const s2 = edges[1];
+  paint(s2, 0, win.u0, 0, h);
+  paint(s2, win.u1, s2.len, 0, h);
+  paint(s2, win.u0, win.u1, 0, win.v0);
+  paint(s2, win.u0, win.u1, win.v1, h);
+
+  // kusen + kaca jendela layanan (tembus pandang)
+  addOpeningTrim(parent, s2, win, t, p.frameSize, mats);
+
+  // ambang layanan di luar jendela
+  const ledge = placeOnEdge(s2, (win.u0 + win.u1) / 2, 0.10);
+  addBox(
+    parent,
+    mats.counterTop,
+    win.u1 - win.u0 + 0.14,
+    0.05,
+    0.22,
+    ledge.x,
+    win.v0 - 0.03,
+    ledge.z,
+    ledge.rotY,
+  );
+
+  // tanpa papan nama/teks: konter pulsa polos, hanya cat & jendela layanan
+}
+
+function addPendant(parent, mats, x, z, h, y) {
+  const shadeTop = y + 0.12;
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, Math.max(0.05, h - ROOF_THICKNESS - shadeTop), 6), mats.holo);
+  cord.position.set(x, (h - ROOF_THICKNESS + shadeTop) / 2, z);
+  parent.add(cord);
+
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.17, 0.13, 20, 1, true), mats.lampShade);
+  shade.position.set(x, y, z);
+  parent.add(shade);
+
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), mats.bulb);
+  bulb.position.set(x, y - 0.045, z);
+  parent.add(bulb);
+
+  const light = new THREE.PointLight(0xffc086, 5.5, 3.4, 2);
+  light.position.set(x, y - 0.06, z);
+  parent.add(light);
+}
+
+/* -------------------------------------------------------- deck & kanopi */
+
+/* ------------------------------------------------------- jendela bulat */
+
+/**
+ * Dinding di sekitar lubang jendela: dua pita warna (bawah & atas garis
+ * tengah) yang dipotong lingkaran, supaya lubangnya benar-benar tembus.
+ */
+function roundWallShapes(uC, yc, r, band, h) {
+  const left = uC - r;
+  const right = uC + r;
+  const dy = band - yc;
+  const lower = new THREE.Shape();
+  const upper = new THREE.Shape();
+
+  const rect = (s, y0, y1) => {
+    s.moveTo(left, y0);
+    s.lineTo(right, y0);
+    s.lineTo(right, y1);
+    s.lineTo(left, y1);
+    s.closePath();
+  };
+
+  // lingkaran utuh di salah satu pita warna
+  if (Math.abs(dy) >= r) {
+    rect(lower, 0, band);
+    rect(upper, band, h);
+    const hole = new THREE.Path();
+    hole.absarc(uC, yc, r, 0, Math.PI * 2, true);
+    (dy > 0 ? lower : upper).holes.push(hole);
+    return { lower, upper };
+  }
+
+  // lingkaran memotong garis dua warna: tiap pita mengambil busurnya
+  const dx = Math.sqrt(Math.max(0.0004, r * r - dy * dy));
+  const angL = Math.atan2(dy, -dx);
+  const angR = Math.atan2(dy, dx);
+
+  lower.moveTo(left, 0);
+  lower.lineTo(right, 0);
+  lower.lineTo(right, band);
+  lower.lineTo(uC + dx, band);
+  lower.absarc(uC, yc, r, angR, angL, true);
+  lower.lineTo(left, band);
+  lower.closePath();
+
+  upper.moveTo(left, band);
+  upper.lineTo(uC - dx, band);
+  upper.absarc(uC, yc, r, angL, angR, true);
+  upper.lineTo(right, band);
+  upper.lineTo(right, h);
+  upper.lineTo(left, h);
+  upper.closePath();
+
+  return { lower, upper };
+}
+
+/**
+ * Satu jendela bulat (porthole) tembus pandang di dinding samping: dinding
+ * dilubangi lingkaran, lalu diberi kaca, cincin holo, dan baut.
+ */
+function buildRoundWindow(parent, edge, h, t, mats, { r = 0.42, y = 1.34, u = null } = {}) {
+  const uC = u ?? edge.len / 2;
+  const band = h / 2;
+  const { lower, upper } = roundWallShapes(uC, y, r, band, h);
+
+  const at = placeOnEdge(edge, 0, 0);
+  const put = (shape, material) => {
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: t,
+      bevelEnabled: false,
+      curveSegments: 40,
+      steps: 1,
+    });
+    geo.translate(0, 0, -t);
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.position.set(at.x, 0, at.z);
+    mesh.rotation.y = at.rotY;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+  };
+  put(lower, mats.sheetBottom);
+  put(upper, mats.sheetTop);
+
+  const pos = placeOnEdge(edge, uC, 0);
+  const g = new THREE.Group();
+  g.position.set(pos.x, y, pos.z);
+  g.rotation.y = pos.rotY;
+  parent.add(g);
+
+  // kaca tembus pandang
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(r - 0.018, 40), mats.glass);
+  glass.position.z = 0.012;
+  glass.castShadow = false;
+  g.add(glass);
+
+  // cincin bingkai holo + baut kecil
+  const ringR = 0.028;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r - ringR / 2 + 0.002, ringR, 12, 48), mats.holo);
+  ring.position.z = 0.014;
+  g.add(ring);
+
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.014, 8), mats.holoLight);
+    bolt.rotation.x = Math.PI / 2;
+    bolt.position.set(Math.cos(a) * (r + 0.012), Math.sin(a) * (r + 0.012), 0.02);
+    g.add(bolt);
+  }
+
+  // lis tipis di muka dalam dinding supaya tepi lubang rapi dari dalam
+  const inner = new THREE.Mesh(new THREE.RingGeometry(r - 0.03, r + 0.045, 48), mats.holo);
+  inner.position.z = -t - 0.002;
+  inner.rotation.y = Math.PI;
+  g.add(inner);
+}
+
+/* --------------------------------------------------- halaman depan (S6) */
+
+/**
+ * Kaki kontainer: balok beton 300 mm di setiap sudut denah dan di tengah tiap
+ * sisi (memanjang mengikuti dinding).
+ */
+function buildFootings(parent, pts, edges, mats) {
+  const foot = new THREE.Group();
+  foot.name = 'footings';
+
+  for (const [x, z] of pts) {
+    addBox(foot, mats.plinth, 0.3, BASE_LIFT, 0.3, x, BASE_LIFT / 2, z);
+  }
+  for (const edge of edges) {
+    const mid = placeOnEdge(edge, edge.len / 2, 0);
+    addBox(foot, mats.plinth, 0.46, BASE_LIFT, 0.26, mid.x, BASE_LIFT / 2, mid.z, mid.rotY);
+  }
+
+  parent.add(foot);
+  return foot;
+}
+
+
+/**
+ * Atmosfer kios di taman: deck kayu menjorok dari bukaan bar, forecourt
+ * gravel, papan menu kapur di fasad hitam, dan planter di ujung deck.
+ */
+function buildFrontYard(parent, edge, h, mats) {
+  const len = edge.len;
+  const deckDepth = 1.55;
+  const deckH = 0.12;
+  const deckW = len + 0.8;
+
+  // --- forecourt gravel dengan tepi tak beraturan (bukan kotak rapi)
+  const pad = [
+    [0.24, 1.0],
+    [-2.3, 0.75],
+    [-3.35, -1.6],
+    [-3.15, -4.2],
+    [-2.5, -6.3],
+    [0.24, -6.5],
+  ];
+  const padGeo = new THREE.ShapeGeometry(makeShape(pad), 1);
+  padGeo.rotateX(-Math.PI / 2);
+  padGeo.translate(0, 0.004, 0);
+  const gravel = new THREE.Mesh(padGeo, mats.gravel);
+  gravel.name = 'yard-pad'; // tidak ikut menentukan framing kamera
+  gravel.position.z = (len - 5.5) / 2; // tetap setia pada panjang S6 berapa pun
+  gravel.receiveShadow = true;
+  parent.add(gravel);
+
+  // --- deck kayu di depan bukaan bar
+  const deckPos = placeOnEdge(edge, len / 2, deckDepth / 2);
+  const deck = addBox(
+    parent,
+    mats.deck,
+    deckW,
+    deckH,
+    deckDepth,
+    deckPos.x,
+    deckH / 2,
+    deckPos.z,
+    deckPos.rotY,
+  );
+  deck.receiveShadow = true;
+
+  // lis hitam di muka deck
+  const fascia = placeOnEdge(edge, len / 2, deckDepth + 0.006);
+  addBox(parent, mats.holo, deckW, deckH + 0.01, 0.024, fascia.x, deckH / 2, fascia.z, fascia.rotY);
+
+  // --- dudukan beton di bawah deck (deck ikut terangkat 30 cm) + anak tangga
+  const gradeBase = new THREE.Group();
+  gradeBase.name = 'grade-base';
+  parent.add(gradeBase);
+
+  const plinthPos = placeOnEdge(edge, len / 2, deckDepth / 2);
+  addBox(
+    gradeBase,
+    mats.plinth,
+    deckW - 0.04,
+    BASE_LIFT,
+    deckDepth - 0.04,
+    plinthPos.x,
+    BASE_LIFT / 2,
+    plinthPos.z,
+    plinthPos.rotY,
+  );
+
+  // anak tangga beton rendah di depan deck (tinggi 20 cm)
+  const stepPos = placeOnEdge(edge, len / 2, deckDepth + 0.17);
+  addBox(
+    gradeBase,
+    mats.plinth,
+    Math.min(deckW * 0.5, 2.2),
+    0.2,
+    0.34,
+    stepPos.x,
+    0.1,
+    stepPos.z,
+    stepPos.rotY,
+  );
+
+  // --- planter di kedua ujung deck
+  for (const u of [len * 0.12, len * 0.88]) {
+    const pos = placeOnEdge(edge, u, 1.05);
+    addBox(parent, mats.planter, 0.48, 0.44, 0.48, pos.x, deckH + 0.22, pos.z, pos.rotY);
+
+    const soil = addBox(parent, mats.counterBody, 0.4, 0.02, 0.4, pos.x, deckH + 0.44, pos.z, pos.rotY);
+    soil.castShadow = false;
+
+    // daun tanaman: kartu ber-alpha (bukan bola low-poly) di posisi yang sama
+    const plantLeaf = new THREE.PlaneGeometry(0.34, 0.34);
+    const cardCount = 18;
+    const leaves = new THREE.InstancedMesh(plantLeaf, mats.leafCard, cardCount);
+    const holder = new THREE.Object3D();
+    for (let i = 0; i < cardCount; i++) {
+      const a = (i / cardCount) * Math.PI * 2 + i * 0.7;
+      const rad = 0.06 + ((i * 37) % 11) * 0.014;
+      holder.position.set(
+        pos.x + Math.cos(a) * rad,
+        deckH + 0.46 + ((i * 13) % 17) * 0.019,
+        pos.z - Math.sin(a) * rad,
+      );
+      holder.rotation.set(i * 1.1, i * 1.7, i * 0.6);
+      const s = 0.75 + ((i * 7) % 9) * 0.05;
+      holder.scale.set(s, s, s);
+      holder.updateMatrix();
+      leaves.setMatrixAt(i, holder.matrix);
+    }
+    leaves.instanceMatrix.needsUpdate = true;
+    leaves.castShadow = true;
+    leaves.receiveShadow = true;
+    parent.add(leaves);
+  }
+
+  // --- lampu tumblr (string light) di bawah kanopi bukaan bar
+  const span = Math.min(len - 0.7, 4.7);
+  const startU = (len - span) / 2;
+  const bulbCount = Math.max(6, Math.floor(span / 0.42));
+  const wirePos = placeOnEdge(edge, len / 2, 0.16);
+  addBox(parent, mats.holo, 0.028, 0.028, span, wirePos.x, h - 0.13, wirePos.z, wirePos.rotY);
+
+  const bulbs = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.036, 10, 8),
+    mats.bulb,
+    bulbCount,
+  );
+  const holder = new THREE.Object3D();
+  for (let i = 0; i < bulbCount; i++) {
+    const t = (i + 0.5) / bulbCount;
+    const p = placeOnEdge(edge, startU + t * span, 0.16);
+    holder.position.set(p.x, h - 0.19 - Math.sin(Math.PI * t) * 0.05, p.z);
+    holder.rotation.set(0, 0, 0);
+    holder.scale.setScalar(1);
+    holder.updateMatrix();
+    bulbs.setMatrixAt(i, holder.matrix);
+  }
+  bulbs.instanceMatrix.needsUpdate = true;
+  bulbs.castShadow = false;
+  parent.add(bulbs);
+
+  // Elemen yang berdiri di tanah (bukan bagian kontainer): dikelompokkan
+  // supaya tidak ikut terangkat 30 cm bersama kontainer.
+  const ground = new THREE.Group();
+  ground.name = 'yard-ground';
+  parent.add(ground);
+
+  // --- marka parkir motor di hamparan gravel (2 slot)
+  for (const x of [-1.72, -2.45, -3.12]) {
+    addBox(ground, mats.roadLine, 0.05, 0.008, 1.6, x, 0.009, -1.2);
+  }
+
+  // papan "P" kecil di ujung baris parkir
+  addBox(ground, mats.holo, 0.05, 0.75, 0.05, -1.72, 0.38, -2.25);
+  const plate = addBox(ground, mats.zonePlate('P'), 0.3, 0.3, 0.02, -1.72, 0.82, -2.25);
+  plate.castShadow = false;
+
+  // --- papan menu A-frame di dekat jalur masuk halaman
+  buildMenuBoard(ground, mats, -2.35, 1.85, 0.32);
+}
+
+/** Papan menu A-frame: dua papan tulis yang bersandar, bisa dilihat dari trotoar. */
+function buildMenuBoard(parent, mats, x, z, rotY) {
+  const g = new THREE.Group();
+  // turunkan sedikit supaya kaki papan benar-benar menyentuh tanah
+  g.position.set(x, -0.08, z);
+  g.rotation.y = rotY;
+  parent.add(g);
+
+  const bw = 0.62;
+  const bh = 0.92;
+  const tilt = 0.3;
+  for (const side of [-1, 1]) {
+    const board = addBox(g, mats.menuBoard, bw, bh, 0.028, 0, bh / 2 + 0.07, side * 0.14);
+    board.rotation.x = -side * tilt;
+    board.castShadow = true;
+    board.receiveShadow = true;
+
+    // rangka kayu di tepi papan
+    const frame = addBox(g, mats.holo, bw + 0.04, 0.035, 0.05, 0, bh + 0.09, side * 0.02);
+    frame.castShadow = true;
+  }
+
+  // engsel atas
+  addBox(g, mats.holo, 0.05, 0.05, 0.06, -bw / 2 + 0.06, bh + 0.09, 0);
+  addBox(g, mats.holo, 0.05, 0.05, 0.06, bw / 2 - 0.06, bh + 0.09, 0);
+}
+
+/**
+ * Wastafel luar di ujung belakang (S5, sisi dapur), menempel langsung ke
+ * dinding kontainer: tanpa tatakan dan tanpa kaki. Terdiri dari bak
+ * stainless yang diikat ke dinding, kran dinding, keramik backsplash, dan
+ * pipa pembuangan sendiri yang menempel di dinding mulai dari bawah bak.
+ */
+function buildWashStation(parent, edge, h, mats) {
+  const g = new THREE.Group();
+  g.name = 'wash-station';
+  parent.add(g);
+
+  const w = Math.min(1.0, edge.len - 0.12);
+  const depth = 0.36;
+  const mid = edge.len / 2;
+  const wall = 0.02; // bidang dinding S5
+  const at = (du, dout) => placeOnEdge(edge, mid + du, wall + dout);
+  const rot = at(0, 0).rotY;
+
+  // --- keramik backsplash menempel rapat di dinding kontainer
+  const back = at(0, 0.012);
+  addBox(g, mats.pavement, w + 0.08, 0.42, 0.024, back.x, 1.0, back.z, rot);
+
+  // --- bak stainless menempel ke dinding: bibir + dinding + dasar cekung
+  const basin = at(0, depth / 2);
+  addBox(g, mats.steel, w, 0.025, depth, basin.x, 1.02, basin.z, rot);
+  addBox(g, mats.steel, w - 0.06, 0.2, depth - 0.06, basin.x, 0.895, basin.z, rot);
+  addBox(g, mats.holo, w - 0.13, 0.16, depth - 0.13, basin.x, 0.935, basin.z, rot);
+  addCylinder(g, mats.steel, 0.03, 0.03, 0.012, basin.x, 0.805, basin.z, 12);
+
+  // --- kran dinding: tiang di dinding + moncong menghadap bak
+  const tapBase = at(-0.32, 0.03);
+  const tapOut = at(-0.32, 0.2);
+  addBox(g, mats.steel, 0.05, 0.03, 0.05, tapBase.x, 1.025, tapBase.z, rot);
+  addRod(
+    g,
+    mats.steel,
+    new THREE.Vector3(tapBase.x, 1.02, tapBase.z),
+    new THREE.Vector3(tapBase.x, 1.22, tapBase.z),
+    0.016,
+  );
+  addRod(
+    g,
+    mats.steel,
+    new THREE.Vector3(tapBase.x, 1.22, tapBase.z),
+    new THREE.Vector3(tapOut.x, 1.16, tapOut.z),
+    0.014,
+  );
+
+  // --- sabun menempel di dinding: rak kecil + botol + pompa
+  const soap = at(0.36, 0.04);
+  addBox(g, mats.counterBody, 0.12, 0.02, 0.08, soap.x, 1.12, soap.z, rot);
+  addBox(g, mats.counterBody, 0.09, 0.14, 0.06, soap.x, 1.2, soap.z, rot);
+  addBox(g, mats.accent, 0.03, 0.04, 0.04, soap.x, 1.29, soap.z, rot);
+
+  // --- pipa pembuangan sendiri, menempel di dinding dari bawah bak
+  const pipeWall = at(0, 0.045);
+  const pipeTop = new THREE.Vector3(pipeWall.x, 0.79, pipeWall.z);
+  const pipeBottom = new THREE.Vector3(pipeWall.x, 0.07, pipeWall.z);
+  addRod(g, mats.steel, pipeTop, pipeBottom, 0.024);
+
+  // sambungan dari lubang bak ke pipa dinding
+  const drain = at(0, depth / 2);
+  addRod(
+    g,
+    mats.steel,
+    new THREE.Vector3(drain.x, 0.795, drain.z),
+    pipeTop,
+    0.02,
+  );
+
+  // ujung buangan menjorok sedikit ke luar di lantai
+  const pipeOut = at(0, 0.24);
+  const pipeFoot = new THREE.Vector3(pipeOut.x, 0.07, pipeOut.z);
+  addRod(g, mats.steel, pipeBottom, pipeFoot, 0.024);
+  addRod(g, mats.steel, pipeFoot, new THREE.Vector3(pipeFoot.x, 0.012, pipeFoot.z), 0.024);
+
+  return g;
+}
+
+function buildEntrance(parent, p, mats, ctx) {
+  const { doorU0, doorU1, h, t } = ctx;
+  const b = p.mainWidth;
+  const c = p.sideWidth;
+  const doorCenterZ = -(b + (doorU0 + doorU1) / 2);
+
+  const deckZ0 = doorCenterZ - ctx.doorW / 2 - 0.4;
+  const deckZ1 = doorCenterZ + ctx.doorW / 2 + 0.4;
+  const deckX1 = c + 1.25;
+
+  // deck kayu rata dengan lantai dalam
+  addBox(
+    parent,
+    mats.deck,
+    deckX1 - c,
+    FLOOR_THICKNESS,
+    deckZ1 - deckZ0,
+    (c + deckX1) / 2,
+    FLOOR_THICKNESS / 2,
+    (deckZ0 + deckZ1) / 2,
+  );
+  // rangka tepi deck
+  addBox(parent, mats.holo, 0.05, 0.07, deckZ1 - deckZ0, deckX1 - 0.025, 0.055, (deckZ0 + deckZ1) / 2);
+
+  // dudukan beton di bawah deck pintu (deck ikut terangkat 30 cm)
+  const gradeBase = new THREE.Group();
+  gradeBase.name = 'grade-base';
+  parent.add(gradeBase);
+  addBox(
+    gradeBase,
+    mats.plinth,
+    deckX1 - c - 0.02,
+    BASE_LIFT,
+    deckZ1 - deckZ0 - 0.02,
+    (c + deckX1) / 2,
+    BASE_LIFT / 2,
+    (deckZ0 + deckZ1) / 2,
+  );
+
+  // lampu dinding kecil di atas pintu
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.08, 12), mats.holo);
+  lamp.position.set(c + 0.14, h - 0.22, doorCenterZ - ctx.doorW / 2 - 0.08);
+  parent.add(lamp);
+}
