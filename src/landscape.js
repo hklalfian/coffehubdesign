@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { makeTreeGroup, makeBushGroup } from './tree.js';
 
 /**
  * Lanskap: rumput, pohon bercabang dengan kartu daun instanced, semak, dan
@@ -128,215 +129,8 @@ function nearFootprint(poly, x, z, margin) {
   return distanceToFootprint(poly, x, z) < margin;
 }
 
-/* ------------------------------------------------------------- cabang */
-
-function pushBranch(list, start, end, r0, r1) {
-  const dir = new THREE.Vector3().subVectors(end, start);
-  const len = dir.length();
-  if (len < 0.02) return;
-  const geo = new THREE.CylinderGeometry(r1, r0, len, 7, 1, true);
-  geo.translate(0, len / 2, 0);
-  const q = new THREE.Quaternion().setFromUnitVectors(
-    new THREE.Vector3(0, 1, 0),
-    dir.clone().normalize(),
-  );
-  geo.applyQuaternion(q);
-  geo.translate(start.x, start.y, start.z);
-  list.push(geo);
-}
-
-const AXIS = new THREE.Vector3();
-
-/**
- * Cabang trembesi (Samanea saman): dahan utama keluar hampir mendatar dari
- * ujung batang, lalu bercabang melebar dengan pucuk yang cenderung datar
- * sehingga tajuk membentuk payung lebar, bukan kerucut.
- */
-function growBranch(rnd, geos, tips, start, dir, len, rad, depth) {
-  const end = start.clone().addScaledVector(dir, len);
-  pushBranch(geos, start, end, rad, rad * (depth === 0 ? 0.34 : 0.72));
-
-  if (depth === 0) {
-    tips.push({ p: end, rad });
-    return;
-  }
-
-  // daun juga menempel di bagian tengah cabang yang masih dekat ujung
-  if (depth <= 2) tips.push({ p: start.clone().addScaledVector(dir, len * 0.62), rad });
-
-  const children = 2 + (rnd() > 0.45 ? 1 : 0);
-  for (let i = 0; i < children; i++) {
-    // azimut anak cabang disebar merata supaya tajuk tidak menumpuk di satu sisi
-    const a = rnd() * Math.PI * 2 + i * 2.1;
-    // dahan dari batang hampir mendatar, anak cabangnya melebar keluar
-    const tilt = depth >= 4 ? 1.05 + rnd() * 0.3 : 0.46 + rnd() * 0.7;
-    AXIS.set(Math.cos(a), 0, Math.sin(a)).normalize();
-    const nd = dir.clone().applyAxisAngle(AXIS, tilt);
-    // pertahankan pucuk tetap datar/naik sedikit: ciri tajuk payung
-    nd.y = Math.max(nd.y * 0.8, -0.06);
-    nd.normalize();
-    // dahan utama tetap panjang; tingkat cabang yang lebih dalam dipendekkan
-    // supaya tajuk makin rimbun tanpa melebar berlebihan
-    const shrink = depth >= 4 ? 0.58 + rnd() * 0.18 : 0.44 + rnd() * 0.16;
-    growBranch(rnd, geos, tips, end, nd, len * shrink, rad * 0.62, depth - 1);
-  }
-}
-
-/* -------------------------------------------------------------- pohon */
-
 const dummy = new THREE.Object3D();
 const tint = new THREE.Color();
-
-function makeTree(rnd, mats) {
-  const tree = new THREE.Group();
-  const height = 6.6 + rnd() * 2.4;
-  const trunkH = height * (0.42 + rnd() * 0.08);
-  const crown = height * (0.3 + rnd() * 0.08);
-  const baseR = 0.09 + height * 0.017;
-
-  const geos = [];
-  const tips = [];
-
-  // pangkal batang menggembung + akar banir menjalar (ciri trembesi)
-  pushBranch(geos, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.55, 0), baseR * 1.5, baseR * 1.08);
-  const rootCount = 5;
-  for (let i = 0; i < rootCount; i++) {
-    const a = (i / rootCount) * Math.PI * 2 + rnd() * 0.5;
-    const out = 0.4 + rnd() * 0.34;
-    pushBranch(
-      geos,
-      new THREE.Vector3(Math.cos(a) * out * 0.12, 0.62, Math.sin(a) * out * 0.12),
-      new THREE.Vector3(Math.cos(a) * out, 0.03, Math.sin(a) * out),
-      baseR * 0.5,
-      baseR * 0.1,
-    );
-  }
-
-  growBranch(
-    rnd,
-    geos,
-    tips,
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3((rnd() - 0.5) * 0.1, 1, (rnd() - 0.5) * 0.1).normalize(),
-    trunkH,
-    baseR,
-    5, // percabangan lebih dalam lagi: tajuk lebih rimbun & berlapis
-  );
-
-  const merged = mergeGeometries(geos, false);
-  geos.forEach((g) => g.dispose());
-  const trunk = new THREE.Mesh(merged, mats.bark);
-  trunk.castShadow = true;
-  trunk.receiveShadow = true;
-  tree.add(trunk);
-
-  // kartu daun ber-instance (daun majemuk halus, tajuk rapat & melebar)
-  // jumlah kartu daun diseragamkan supaya kerapatan tajuk antar pohon sama
-  const perTip = Math.max(7, Math.round(1500 / Math.max(1, tips.length)));
-  const count = Math.max(1, tips.length * perTip);
-  const leafGeo = new THREE.PlaneGeometry(1, 1);
-  const leaves = new THREE.InstancedMesh(leafGeo, mats.leafCard, count);
-
-  let k = 0;
-  for (const tip of tips) {
-    for (let i = 0; i < perTip; i++) {
-      // sebaran mendatar jauh lebih lebar daripada tegak: tajuk payung
-      const spread = crown * (0.30 + rnd() * 0.62);
-      dummy.position.set(
-        tip.p.x + (rnd() - 0.5) * spread * 2.05,
-        tip.p.y + (rnd() - 0.5) * spread * 0.95 - 0.04,
-        tip.p.z + (rnd() - 0.5) * spread * 2.05,
-      );
-      dummy.rotation.set(rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI);
-      const s = crown * (0.15 + rnd() * 0.15);
-      dummy.scale.set(s, s * (0.8 + rnd() * 0.35), s);
-      dummy.updateMatrix();
-      leaves.setMatrixAt(k, dummy.matrix);
-      const v = 0.7 + rnd() * 0.5;
-      tint.setRGB(v * (0.93 + rnd() * 0.1), v, v * (0.74 + rnd() * 0.14));
-      leaves.setColorAt(k, tint);
-      k++;
-    }
-  }
-  leaves.instanceMatrix.needsUpdate = true;
-  if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
-  leaves.castShadow = true;
-  leaves.receiveShadow = true;
-  tree.add(leaves);
-
-  // semak kecil di pangkal batang (menutup kontak tanah)
-  const base = new THREE.InstancedMesh(leafGeo, mats.leafCard, 9);
-  for (let i = 0; i < 9; i++) {
-    dummy.position.set((rnd() - 0.5) * 0.8, 0.12 + rnd() * 0.18, (rnd() - 0.5) * 0.8);
-    dummy.rotation.set(-Math.PI / 2 + (rnd() - 0.5) * 0.6, rnd() * Math.PI, 0);
-    const s = 0.22 + rnd() * 0.22;
-    dummy.scale.set(s, s, s);
-    dummy.updateMatrix();
-    base.setMatrixAt(i, dummy.matrix);
-    tint.setRGB(0.85 + rnd() * 0.2, 1, 0.82 + rnd() * 0.2);
-    base.setColorAt(i, tint);
-  }
-  base.instanceMatrix.needsUpdate = true;
-  if (base.instanceColor) base.instanceColor.needsUpdate = true;
-  base.castShadow = true;
-  tree.add(base);
-
-  tree.rotation.y = rnd() * Math.PI * 2;
-  tree.userData.draggable = true; // bisa digeser di preview (lihat main.js)
-  return tree;
-}
-
-/* --------------------------------------------------------------- semak */
-
-function makeBush(rnd, mats) {
-  const bush = new THREE.Group();
-  const r = 0.34 + rnd() * 0.4;
-
-  const geos = [];
-  for (let i = 0; i < 3; i++) {
-    const start = new THREE.Vector3(0, 0, 0);
-    const dir = new THREE.Vector3(rnd() - 0.5, 1, rnd() - 0.5).normalize();
-    pushBranch(geos, start, start.clone().addScaledVector(dir, r * 1.1), r * 0.06, r * 0.02);
-  }
-  const merged = mergeGeometries(geos, false);
-  geos.forEach((g) => g.dispose());
-  const twig = new THREE.Mesh(merged, mats.bark);
-  twig.castShadow = true;
-  bush.add(twig);
-
-  const count = 26 + Math.floor(rnd() * 14);
-  const leafGeo = new THREE.PlaneGeometry(1, 1);
-  const leaves = new THREE.InstancedMesh(leafGeo, mats.leafCard, count);
-  for (let i = 0; i < count; i++) {
-    const a = rnd() * Math.PI * 2;
-    const rad = r * (0.25 + rnd() * 0.9);
-    dummy.position.set(
-      Math.cos(a) * rad,
-      r * (0.35 + rnd() * 0.95),
-      Math.sin(a) * rad,
-    );
-    dummy.rotation.set(rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI);
-    const s = r * (0.5 + rnd() * 0.6);
-    dummy.scale.set(s, s, s);
-    dummy.updateMatrix();
-    leaves.setMatrixAt(i, dummy.matrix);
-    const v = 0.75 + rnd() * 0.45;
-    tint.setRGB(v * (0.9 + rnd() * 0.12), v, v * (0.8 + rnd() * 0.15));
-    leaves.setColorAt(i, tint);
-  }
-  leaves.instanceMatrix.needsUpdate = true;
-  if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
-  leaves.castShadow = true;
-  leaves.receiveShadow = true;
-  bush.add(leaves);
-
-  // jangkauan tajuk (dari pusat semak) supaya jarak aman ke meja/kursi
-  // dihitung dari tepi daun, bukan titik tengah semak
-  bush.userData.radius = r * 1.75;
-  bush.userData.draggable = true; // semak juga bisa dipindah di preview
-
-  return bush;
-}
 
 /* --------------------------------------------------------------- modul */
 
@@ -546,6 +340,43 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
   ground.receiveShadow = true;
   group.add(ground);
 
+  // variasi makro: bercak besar supaya tile rumput tidak terlihat berulang
+  const macro = document.createElement('canvas');
+  macro.width = 512;
+  macro.height = 512;
+  const mctx = macro.getContext('2d');
+  mctx.fillStyle = '#ffffff';
+  mctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 90; i++) {
+    const x = rnd() * 512;
+    const y = rnd() * 512;
+    const r = 26 + rnd() * 90;
+    const tone = 168 + Math.floor(rnd() * 70);
+    const g = mctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${tone},${tone + 4},${tone - 8},0.5)`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    mctx.fillStyle = g;
+    mctx.fillRect(0, 0, 512, 512);
+  }
+  const macroTex = new THREE.CanvasTexture(macro);
+  macroTex.colorSpace = THREE.SRGBColorSpace;
+  macroTex.wrapS = THREE.RepeatWrapping;
+  macroTex.wrapT = THREE.RepeatWrapping;
+  macroTex.repeat.set(9, 9);
+  const macroMat = new THREE.MeshBasicMaterial({
+    map: macroTex,
+    transparent: true,
+    premultipliedAlpha: true,
+    blending: THREE.MultiplyBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const macroLayer = new THREE.Mesh(new THREE.CircleGeometry(groundR, 140), macroMat);
+  macroLayer.rotation.x = -Math.PI / 2;
+  macroLayer.position.y = 0.004;
+  macroLayer.renderOrder = 1;
+  group.add(macroLayer);
+
   // jalan raya melintang 5 m di depan sisi S1
   group.add(buildRoad(mats));
 
@@ -553,12 +384,9 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
   const trees = []; // pohon yang bisa digeser pemakai
   const bushes = []; // semak hias yang bisa digeser pemakai
 
-  // --- pepohonan: susunan hasil penataan di preview, sudah dirapikan per baris
+  // --- pepohonan EZ-Tree: susunan hasil penataan di preview tetap sama
   for (const spot of TREE_LAYOUT) {
-    const tree = makeTree(rnd, mats);
-    tree.position.set(spot.x, 0, spot.z);
-    tree.scale.setScalar(spot.s);
-    tree.rotation.y = spot.r;
+    const tree = makeTreeGroup(mats, spot, rnd);
     group.add(tree);
     items.push(tree);
     trees.push(tree);
@@ -600,8 +428,8 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
       bz = z2;
     }
     bushSpots.push({ x: bx, z: bz });
-    const bush = makeBush(rnd, mats);
-    bush.position.set(bx, 0, bz);
+    // radius tajuk sekitar 0,6–1,2 m seperti sebelumnya
+    const bush = makeBushGroup(mats, bx, bz, 0.62 + rnd() * 0.56, rnd);
     group.add(bush);
     items.push(bush);
     bushes.push(bush);
@@ -610,8 +438,33 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
   // --- rumpun rumput liar di tanah sekitar kios (satu draw call)
   const tuftGeo = new THREE.PlaneGeometry(1, 1);
   tuftGeo.translate(0, 0.5, 0);
-  const tuftCount = 2400;
+  const tuftCount = 6400;
   const tufts = new THREE.InstancedMesh(tuftGeo, mats.grassTuft, tuftCount);
+  // angin: ujung helai bergoyang halus lewat shader (tanpa biaya CPU)
+  const tuftMat = mats.grassTuft;
+  if (!tuftMat.userData.shader) {
+    tuftMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = { value: 0 };
+      shader.vertexShader = `uniform float uTime;\n` + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+          #include <begin_vertex>
+          #ifdef USE_INSTANCING
+            vec3 wpos = (instanceMatrix * vec4(position, 1.0)).xyz;
+          #else
+            vec3 wpos = position;
+          #endif
+          float bend = clamp(position.y, 0.0, 1.0);
+          float sway = sin(uTime * 1.7 + wpos.x * 0.6 + wpos.z * 0.8) * 0.075;
+          transformed.x += sway * bend;
+          transformed.z += sway * 0.55 * bend;
+        `,
+      );
+      tuftMat.userData.shader = shader;
+    };
+    tuftMat.needsUpdate = true;
+  }
   let placed = 0;
   let guard = 0;
   while (placed < tuftCount && guard < tuftCount * 6) {
@@ -746,5 +599,34 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
     }
   }
 
-  return { group, update, trees, bushes };
+  /** Goyangkan tajuk pohon & helai rumput mengikuti waktu. */
+  function updateWind(time) {
+    for (const tree of trees) {
+      if (tree.userData.ezTree) tree.userData.ezTree.update(time);
+    }
+    for (const bush of bushes) {
+      if (bush.userData.ezTree) bush.userData.ezTree.update(time);
+    }
+    const shader = tuftMat.userData.shader;
+    if (shader) shader.uniforms.uTime.value = time;
+  }
+
+  /** LOD: pohon jauh cukup kartu daun, pohon dekat tetap model penuh. */
+  function updateLod(cameraPosition) {
+    const FAR = 26;
+    for (const tree of trees) {
+      const lod = tree.userData.lod;
+      const ez = tree.userData.ezTree;
+      if (!lod || !ez) continue;
+      const d = Math.hypot(
+        tree.position.x - cameraPosition.x,
+        tree.position.z - cameraPosition.z,
+      );
+      const far = d > FAR;
+      ez.visible = !far;
+      lod.visible = far;
+    }
+  }
+
+  return { group, update, updateWind, updateLod, trees, bushes };
 }

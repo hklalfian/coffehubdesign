@@ -389,7 +389,7 @@ export function createEnvironment(renderer, scene, materials) {
   sun.position.copy(PRESETS.siang.sunDir).multiplyScalar(40).add(SUN_TARGET);
   sun.target.position.copy(SUN_TARGET);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(3072, 3072);
+  sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 120;
   sun.shadow.camera.left = -16;
