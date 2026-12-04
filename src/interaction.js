@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DEFAULT_LAYOUT } from './layout.js';
 
 /**
  * Interaksi scene: menyeret objek (pohon, semak, meja/kursi) dan menggerakkan
@@ -63,8 +64,10 @@ export function createPlacement({ renderer, camera, controls, trees, bushes, pai
 
   /** Terapkan susunan yang tersimpan; semak yang pernah digeser jadi manual. */
   function restore() {
-    const saved = readStored();
-    if (!saved) return;
+    // susunan tersimpan di browser menang; kalau belum ada (mis. situs baru
+    // dibuka di perangkat lain), pakai susunan hasil penataan yang dibekukan
+    // di layout.js supaya tampilannya sama dengan lokal.
+    const saved = readStored() || DEFAULT_LAYOUT;
     const apply = (list, arr, manual = false) => {
       if (!Array.isArray(arr)) return;
       list.forEach((obj, i) => {
