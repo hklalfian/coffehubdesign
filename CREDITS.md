@@ -26,6 +26,9 @@ dipatuhi selain lisensi library di bawah.
   three.js. Tidak ada file HDRI eksternal.
 - Partikel atmosfer (debu, kunang-kunang, pendar matahari/bulan): shader
   sendiri di `src/atmosphere.js`.
+- Logo Bank Syariah Indonesia (`src/assets/bsi-logo.svg`) dipasang sebagai
+  hiasan area PPOB atas permintaan pemilik proyek. Logo dan merek tersebut
+  milik PT Bank Syariah Indonesia Tbk. dan bukan aset berlisensi bebas.
 - Grading foto (split-tone, chromatic aberration, vignette, grain): shader
   sendiri di `src/pipeline.js`.
 

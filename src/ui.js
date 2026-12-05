@@ -143,7 +143,7 @@ export function createUI({ params, onChange, onView, onRoofToggle, onTime, onLoc
     document.getElementById('m-area').textContent = `${num(m.area)} m²`;
     document.getElementById('m-vol').textContent = `${num(m.volume)} m³`;
     document.getElementById('m-spec').textContent =
-      `rangka holo ${m.frameMm}×${m.frameMm} · hitam doff / sage doff · kasir · bar · dapur · PPOB tosca-putih-oranye · atap galvalum`;
+      `rangka holo ${m.frameMm}×${m.frameMm} · hitam doff / sage doff · kasir · bar · dapur · PPOB tosca-putih-oranye berlogo BSI · atap galvalum`;
   }
 
   /** Daftar kode sisi (S1..S6) supaya mudah dipakai saat minta perubahan. */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import logoUrl from './assets/coffeehub-logo.webp';
+import bsiLogoUrl from './assets/bsi-logo.svg';
 
 /**
  * Modul material & tekstur prosedural.
@@ -84,6 +85,191 @@ function drawWordmark(canvas) {
 
   ctx.drawImage(tmp, Math.round((W - dw) / 2), Math.round((H - dh) / 2));
   return true;
+}
+
+/* --------------------------------------- brand PPOB (logo BSI, berkas SVG) */
+
+const bsiImage = new Image();
+bsiImage.src = bsiLogoUrl;
+let bsiInk = null;
+
+/** Bbox tinta logo BSI (dari alpha) supaya margin kosong di dalam SVG terbuang. */
+function bsiInkBox() {
+  if (bsiInk) return bsiInk;
+  const W = bsiImage.naturalWidth || 960;
+  const H = bsiImage.naturalHeight || 540;
+  const c = createCanvas(W, H);
+  const cx = c.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(bsiImage, 0, 0, W, H);
+  const { data } = cx.getImageData(0, 0, W, H);
+  let x0 = W;
+  let y0 = H;
+  let x1 = 0;
+  let y1 = 0;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (data[(y * W + x) * 4 + 3] > 12) {
+        if (x < x0) x0 = x;
+        if (y < y0) y0 = y;
+        if (x > x1) x1 = x;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  bsiInk =
+    x1 >= x0 && y1 >= y0
+      ? { x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }
+      : { x0: 0, y0: 0, w: W, h: H };
+  return bsiInk;
+}
+
+/** Tempel lockup BSI (logo + tulisan) di dalam kotak, rasio dijaga. */
+function drawBsiLockup(ctx, dx, dy, dw, dh) {
+  if (!bsiImage.complete || !bsiImage.naturalWidth) {
+    // cadangan teks kalau berkas logo belum termuat
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${Math.round(dh * 0.26)}px "Arial Black", Impact, ui-sans-serif, Arial, sans-serif`;
+    ctx.fillText('bank syariah', dx + dw / 2, dy + dh * 0.42);
+    ctx.fillText('indonesia', dx + dw / 2, dy + dh * 0.66);
+    ctx.restore();
+    return;
+  }
+  const box = bsiInkBox();
+  const s = Math.min(dw / box.w, dh / box.h);
+  const w = box.w * s;
+  const h = box.h * s;
+  ctx.drawImage(
+    bsiImage,
+    box.x0,
+    box.y0,
+    box.w,
+    box.h,
+    dx + (dw - w) / 2,
+    dy + (dh - h) / 2,
+    w,
+    h,
+  );
+}
+
+const PPOB_AMBER = '#f9ad3c';
+
+/** Lightbox papan PPOB: tosca bergradasi, logo BSI putih, aksen oranye. */
+function paintPpobSign(canvas) {
+  const W = canvas.width;
+  const H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#07544d');
+  bg.addColorStop(0.6, '#0b7b73');
+  bg.addColorStop(1, '#0f958c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const sheen = ctx.createLinearGradient(0, 0, 0, H);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.18)');
+  sheen.addColorStop(0.45, 'rgba(255,255,255,0.03)');
+  sheen.addColorStop(1, 'rgba(4,32,30,0.22)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = PPOB_AMBER;
+  ctx.fillRect(0, 0, W, 14);
+  ctx.fillStyle = '#fbf6ea';
+  ctx.fillRect(0, H - 12, W, 12);
+
+  drawBsiLockup(ctx, 44, 46, 296, 228);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.34)';
+  ctx.fillRect(366, 58, 3, H - 126);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 116px "Arial Black", Impact, ui-sans-serif, Arial, sans-serif';
+  ctx.fillText('PPOB', 404, 164);
+
+  ctx.fillStyle = PPOB_AMBER;
+  ctx.font = '700 29px ui-sans-serif, system-ui, Arial, sans-serif';
+  spacedText(ctx, 'BAYAR TAGIHAN', 404, 206, 4);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  ctx.font = '500 21px ui-sans-serif, system-ui, Arial, sans-serif';
+  ctx.fillText('pulsa · paket data · token listrik', 404, 250);
+}
+
+/** Emblem dinding: logo BSI di plakat tosca berbingkai putih + garis oranye. */
+function paintPpobEmblem(canvas) {
+  const W = canvas.width;
+  const H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#0a6a63');
+  bg.addColorStop(1, '#13a59e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(13, 13, W - 26, H - 26);
+
+  drawBsiLockup(ctx, 66, 38, W - 132, H - 168);
+
+  ctx.fillStyle = PPOB_AMBER;
+  ctx.fillRect(104, H - 100, W - 208, 6);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '700 40px ui-sans-serif, system-ui, Arial, sans-serif';
+  spacedText(ctx, 'PPOB', W / 2, H - 42, 12);
+}
+
+/**
+ * Stiker kaca jendela layanan: lockup BSI putih transparan (seperti stiker
+ * cutting vinyl) supaya terbaca dari luar tanpa menutupi pandangan ke dalam.
+ */
+function paintPpobSticker(canvas) {
+  const W = canvas.width;
+  const H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  // pendar tipis supaya huruf putih tetap terbaca di kaca terang
+  ctx.save();
+  ctx.shadowColor = 'rgba(8,52,50,0.55)';
+  ctx.shadowBlur = 10;
+  drawBsiLockup(ctx, 24, 34, W - 48, H - 68);
+  ctx.restore();
+
+  ctx.fillStyle = PPOB_AMBER;
+  ctx.fillRect(W * 0.3, H - 26, W * 0.4, 6);
+}
+
+/** Material papan brand: canvas digambar ulang begitu logo BSI selesai dimuat. */
+function brandPlateMaterial(paint, w, h, emissive = 0) {
+  const canvas = createCanvas(w, h);
+  paint(canvas);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    emissiveMap: tex,
+    emissive: 0xffffff,
+    emissiveIntensity: emissive,
+    roughness: 0.5,
+    metalness: 0.06,
+  });
+  const refresh = () => {
+    paint(canvas);
+    tex.needsUpdate = true;
+  };
+  if (bsiImage.complete && bsiImage.naturalWidth) refresh();
+  else bsiImage.addEventListener('load', refresh, { once: true });
+  return mat;
 }
 
 let seed = 20260501;
@@ -1329,6 +1515,16 @@ export function createMaterials() {
     return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.84, metalness: 0.02 });
   })();
 
+  // --- papan brand area PPOB: lightbox, emblem dinding, papan muka konter
+  const ppobSign = brandPlateMaterial(paintPpobSign, 900, 320, 0.62);
+  const ppobEmblem = brandPlateMaterial(paintPpobEmblem, 640, 360, 0.28);
+  const ppobSticker = brandPlateMaterial(paintPpobSticker, 640, 360, 0.1);
+  ppobSticker.transparent = true;
+  ppobSticker.alphaTest = 0.28;
+  ppobSticker.roughness = 0.34;
+  ppobSticker.polygonOffset = true;
+  ppobSticker.polygonOffsetFactor = -2;
+
   return {
     sheetBottom,
     sheetTop,
@@ -1372,6 +1568,9 @@ export function createMaterials() {
     sheetPpob,
     sheetPpobWhite,
     sheetPpobAccent,
+    ppobSign,
+    ppobEmblem,
+    ppobSticker,
     zonePlate: (text) => zonePlateMaterial(text),
     sideLabel: (code, sizeText) => sideLabelMaterial(code, sizeText),
   };

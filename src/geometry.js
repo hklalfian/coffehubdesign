@@ -1340,7 +1340,69 @@ function buildPpobPaint(parent, edges, p, mats, win) {
     ledge.rotY,
   );
 
-  // tanpa papan nama/teks: konter pulsa polos, hanya cat & jendela layanan
+  // papan brand BSI: lightbox di atas jendela layanan S2 + emblem dinding S1
+  buildPpobBranding(parent, mats, p, s1, s2, s1Win, win);
+}
+
+/**
+ * Hiasan brand area PPOB dengan logo Bank Syariah Indonesia: lightbox menyala
+ * di atas jendela layanan ujung S2, emblem plakat di dinding S1 (di antara rak
+ * display dan jendela layanan), plus papan di muka konter. Semua memakai bingkai
+ * putih + aksen oranye supaya menyatu dengan cat tosca area PPOB.
+ */
+function buildPpobBranding(parent, mats, p, s1, s2, s1Win, win) {
+  const h = p.height;
+  const t = p.wallThickness;
+
+  // --- lightbox di atas jendela layanan S2
+  const signW = 0.68;
+  const signH = signW * (320 / 900);
+  const signY = Math.min(h - 0.06 - signH / 2, (win.v1 + h) / 2);
+  const signU = (win.u0 + win.u1) / 2;
+
+  const back = placeOnEdge(s2, signU, t / 2 + 0.004);
+  addBox(
+    parent,
+    mats.sheetPpobWhite,
+    signW + 0.05,
+    signH + 0.05,
+    0.03,
+    back.x,
+    signY,
+    back.z,
+    back.rotY,
+  );
+  const face = placeOnEdge(s2, signU, t / 2 + 0.028);
+  addPlate(parent, mats.ppobSign, signW, signH, face.x, signY, face.z, face.rotY);
+
+  // --- emblem di dinding S1, di sela rak display dan jendela layanan
+  const emW = 0.52;
+  const emH = emW * (360 / 640);
+  const emU = s1Win.u0 - 0.36;
+  const emY = Math.min(h - 0.34, 1.42);
+
+  const emBack = placeOnEdge(s1, emU, t / 2 + 0.004);
+  addBox(
+    parent,
+    mats.sheetPpobWhite,
+    emW + 0.06,
+    emH + 0.06,
+    0.03,
+    emBack.x,
+    emY,
+    emBack.z,
+    emBack.rotY,
+  );
+  const emFace = placeOnEdge(s1, emU, t / 2 + 0.028);
+  addPlate(parent, mats.ppobEmblem, emW, emH, emFace.x, emY, emFace.z, emFace.rotY);
+
+  // --- stiker BSI di kaca jendela layanan S2 (dari sisi pelanggan)
+  const stW = 0.24;
+  const stH = stW * (360 / 640);
+  const stU = win.u1 - 0.24;
+  const stV = win.v1 - 0.17;
+  const sticker = placeOnEdge(s2, stU, t / 2 + 0.006);
+  addPlate(parent, mats.ppobSticker, stW, stH, sticker.x, stV, sticker.z, sticker.rotY);
 }
 
 function addPendant(parent, mats, x, z, h, y) {
