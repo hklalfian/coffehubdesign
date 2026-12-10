@@ -640,13 +640,17 @@ export function buildModel(rawParams, mats) {
     v1: h * 0.85,
   };
 
+  // sisi dalam lekuk (S3) ikut dicat tosca PPOB supaya warnanya menyambung
+  // dengan ujung S2, jadi kulit dinding dasarnya tidak dibuat
+  const s3Len = Math.hypot(...sub2(pts[3], pts[2]));
+
   const openings = [
     [
       { u0: porthole.u - porthole.r, u1: porthole.u + porthole.r, v0: 0, v1: h },
       { u0: a * 0.5, u1: a, v0: 0, v1: h },
     ],
     [{ u0: 0, u1: s2Len, v0: 0, v1: h }],
-    [],
+    [{ u0: 0, u1: s3Len, v0: 0, v1: h }],
     [doorRect],
     [],
     [],
@@ -1304,8 +1308,9 @@ function buildPpobPaint(parent, edges, p, mats, win) {
     ledge1.rotY,
   );
 
-  // seluruh ujung S2, dengan lubang jendela layanan
+  // seluruh ujung S2 dan dinding lekuk S3, dengan lubang jendela di S2
   const s2 = edges[1];
+  paint(edges[2], 0, edges[2].len, 0, h);
   paint(s2, 0, win.u0, 0, h);
   paint(s2, win.u1, s2.len, 0, h);
   paint(s2, win.u0, win.u1, 0, win.v0);
