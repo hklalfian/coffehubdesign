@@ -1670,9 +1670,9 @@ function buildFrontYard(parent, edge, h, mats) {
   const startU = (len - span) / 2;
   const bulbCount = Math.max(6, Math.floor(span / 0.42));
   const wirePos = placeOnEdge(edge, len / 2, 0.16);
-  // kabel digantung di bawah daun kanopi, bukan di dalamnya: dulu kabel ini
-  // tertanam di kanopi dan hanya ujungnya yang menonjol di atas atap
-  addBox(parent, mats.holo, 0.028, 0.028, span, wirePos.x, h - 0.34, wirePos.z, wirePos.rotY);
+  // kabel memanjang sepanjang bukaan (lebar =span), dulu arahnya tertukar
+  // sehingga batang besi melintang menembus ruang bar dan kanopi
+  addBox(parent, mats.holo, span, 0.028, 0.028, wirePos.x, h - 0.13, wirePos.z, wirePos.rotY);
 
   const bulbs = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.036, 10, 8),
@@ -1683,7 +1683,7 @@ function buildFrontYard(parent, edge, h, mats) {
   for (let i = 0; i < bulbCount; i++) {
     const t = (i + 0.5) / bulbCount;
     const p = placeOnEdge(edge, startU + t * span, 0.16);
-    holder.position.set(p.x, h - 0.40 - Math.sin(Math.PI * t) * 0.05, p.z);
+    holder.position.set(p.x, h - 0.19 - Math.sin(Math.PI * t) * 0.05, p.z);
     holder.rotation.set(0, 0, 0);
     holder.scale.setScalar(1);
     holder.updateMatrix();
