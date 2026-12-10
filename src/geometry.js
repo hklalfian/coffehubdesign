@@ -520,21 +520,9 @@ function buildAwning(parent, edge, h, t, f, mats) {
     panel.add(bulb);
   }
 
-  // dua penyokong dari ambang bukaan ke bawah daun kanopi
-  const s = 0.45;
-  const reach = hingeOut + s * depth * Math.sin(angle);
-  const dropY = h - 0.004 - s * depth * Math.cos(angle);
-  for (const u of [0.32, len - 0.32]) {
-    const base = placeOnEdge(edge, u, 0.02);
-    const tip = placeOnEdge(edge, u, reach);
-    addRod(
-      parent,
-      mats.holo,
-      new THREE.Vector3(base.x, h / 2 + 0.03, base.z),
-      new THREE.Vector3(tip.x, dropY - 0.02, tip.z),
-      0.016,
-    );
-  }
+  // tanpa penyokong diagonal dari ambang ke daun kanopi: batang besi itu
+  // melintang di tengah bukaan bar dan ujungnya menembus kanopi
+  // (permintaan: hilangkan)
 }
 
 /**
@@ -1682,7 +1670,9 @@ function buildFrontYard(parent, edge, h, mats) {
   const startU = (len - span) / 2;
   const bulbCount = Math.max(6, Math.floor(span / 0.42));
   const wirePos = placeOnEdge(edge, len / 2, 0.16);
-  addBox(parent, mats.holo, 0.028, 0.028, span, wirePos.x, h - 0.13, wirePos.z, wirePos.rotY);
+  // kabel digantung di bawah daun kanopi, bukan di dalamnya: dulu kabel ini
+  // tertanam di kanopi dan hanya ujungnya yang menonjol di atas atap
+  addBox(parent, mats.holo, 0.028, 0.028, span, wirePos.x, h - 0.34, wirePos.z, wirePos.rotY);
 
   const bulbs = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.036, 10, 8),
@@ -1693,7 +1683,7 @@ function buildFrontYard(parent, edge, h, mats) {
   for (let i = 0; i < bulbCount; i++) {
     const t = (i + 0.5) / bulbCount;
     const p = placeOnEdge(edge, startU + t * span, 0.16);
-    holder.position.set(p.x, h - 0.19 - Math.sin(Math.PI * t) * 0.05, p.z);
+    holder.position.set(p.x, h - 0.40 - Math.sin(Math.PI * t) * 0.05, p.z);
     holder.rotation.set(0, 0, 0);
     holder.scale.setScalar(1);
     holder.updateMatrix();
