@@ -1,0 +1,213 @@
+import * as THREE from 'three';
+
+/**
+ * Tur sinematik: kamera berjalan sendiri melewati enam sudut pandang, sambil
+ * waktu (pagi → siang → senja → malam) ikut berganti. Tiap tembakan bergerak
+ * dengan easing lalu melayang pelan (drift) supaya tidak terasa kaku.
+ * Desain model tidak diubah: modul ini hanya mengatur kamera dan UI tur.
+ */
+
+const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+
+const SHOTS = [
+  {
+    pos: [-5.6, 1.95, -6.3],
+    target: [0.35, 1.5, -1.6],
+    fov: 44,
+    dur: 8,
+    time: 'pagi',
+    title: 'Kios kopi di sudut taman',
+    text: 'Kontainer 5,5 × 4,0 m dengan denah L. Satu unit sama dengan satu meter, jadi semua ukuran di gambar ini ukuran asli.',
+  },
+  {
+    pos: [-3.2, 1.55, -4.5],
+    target: [0.5, 1.4, -1.6],
+    fov: 46,
+    dur: 7,
+    time: 'siang',
+    title: 'Bar dan deck',
+    text: 'Bukaan bar selebar 5,5 m dengan kanopi miring 2 m. Counter kayu penuh dari depan ke belakang, deck menonjol 1,55 m.',
+  },
+  {
+    pos: [-1.35, 1.5, -6.5],
+    target: [0.3, 1.75, 0.6],
+    fov: 52,
+    dur: 7.5,
+    time: 'senja',
+    title: 'Lampu menyala',
+    text: 'Saat senja, lampu tumblr di bawah kanopi dan papan nama mengambil alih. Sorot pohon dan kunang-kunang mengisi taman.',
+  },
+  {
+    pos: [-7.0, 3.2, -10.0],
+    target: [0.8, 1.5, -2.2],
+    fov: 40,
+    dur: 9,
+    time: 'malam',
+    title: 'Malam di CoffeHub',
+    text: 'Satu kios, satu sudut taman. Tur selesai — kamera bebas dipakai lagi untuk melihat dari dekat.',
+  },
+];
+
+export function createTour({ camera, controls, setTime, onStage }) {
+  const root = document.getElementById('tour');
+  const caption = document.getElementById('tour-caption');
+  const kicker = document.getElementById('tour-kicker');
+  const titleEl = document.getElementById('tour-title');
+  const textEl = document.getElementById('tour-text');
+  const dotsEl = document.getElementById('tour-dots');
+  const exitBtn = document.getElementById('tour-exit');
+
+  const dots = SHOTS.map((shot, i) => {
+    const dot = document.createElement('span');
+    dot.className = 'tour-dot';
+    dot.title = shot.title;
+    dotsEl.append(dot);
+    return dot;
+  });
+
+  let active = false;
+  let index = -1;
+  let t = 0;
+  let from = null;
+  let saved = null;
+
+  const toPos = new THREE.Vector3();
+  const toTarget = new THREE.Vector3();
+  const posV = new THREE.Vector3();
+  const targetV = new THREE.Vector3();
+  const offset = new THREE.Vector3();
+
+  function showCaption(shot, i) {
+    kicker.textContent = `Tembakan ${i + 1} / ${SHOTS.length} · ${shot.time}`;
+    titleEl.textContent = shot.title;
+    textEl.textContent = shot.text;
+    caption.classList.remove('is-in');
+    // restart animasi masuk tanpa memaksa reflow di setiap frame
+    void caption.offsetWidth;
+    caption.classList.add('is-in');
+    dots.forEach((dot, n) => {
+      dot.classList.toggle('is-active', n === i);
+      dot.classList.toggle('is-done', n < i);
+    });
+  }
+
+  function nextShot() {
+    index += 1;
+    if (index >= SHOTS.length) {
+      finish();
+      return;
+    }
+    const shot = SHOTS[index];
+    from = {
+      pos: camera.position.clone(),
+      target: controls.target.clone(),
+      fov: camera.fov,
+    };
+    t = 0;
+    setTime?.(shot.time);
+    showCaption(shot, index);
+  }
+
+  function start() {
+    if (active) return;
+    active = true;
+    saved = {
+      pos: camera.position.clone(),
+      target: controls.target.clone(),
+      fov: camera.fov,
+    };
+    controls.enabled = false;
+    document.body.classList.add('is-touring');
+    root.classList.add('is-active');
+    root.setAttribute('aria-hidden', 'false');
+    onStage?.(true);
+    index = -1;
+    nextShot();
+  }
+
+  function stop({ restore = true } = {}) {
+    if (!active) return;
+    active = false;
+    document.body.classList.remove('is-touring');
+    root.classList.remove('is-active');
+    root.setAttribute('aria-hidden', 'true');
+    caption.classList.remove('is-in');
+    controls.enabled = true;
+    if (restore && saved) {
+      camera.position.copy(saved.pos);
+      controls.target.copy(saved.target);
+      camera.fov = saved.fov;
+      camera.updateProjectionMatrix();
+      controls.update();
+    }
+    saved = null;
+    from = null;
+    onStage?.(false);
+  }
+
+  function finish() {
+    // selesai: kamera tetap di tembakan terakhir, kontrol dikembalikan
+    active = false;
+    document.body.classList.remove('is-touring');
+    root.classList.remove('is-active');
+    caption.classList.remove('is-in');
+    root.setAttribute('aria-hidden', 'true');
+    controls.enabled = true;
+    controls.update();
+    saved = null;
+    from = null;
+    onStage?.(false);
+  }
+
+  function update(dt) {
+    if (!active || !from) return;
+    const shot = SHOTS[index];
+    t = Math.min(1, t + dt / shot.dur);
+
+    // gerak utama selesai di 62% durasi, sisanya melayang pelan
+    const k = easeInOutSine(Math.min(1, t / 0.62));
+    toPos.fromArray(shot.pos);
+    toTarget.fromArray(shot.target);
+    posV.lerpVectors(from.pos, toPos, k);
+    targetV.lerpVectors(from.target, toTarget, k);
+
+    // drift: kamera menggeser sedikit mengelilingi target supaya hidup
+    offset.subVectors(posV, targetV);
+    const drift = 0.20 * t * t;
+    const cos = Math.cos(drift);
+    const sin = Math.sin(drift);
+    const x = offset.x * cos - offset.z * sin;
+    const z = offset.x * sin + offset.z * cos;
+    offset.x = x;
+    offset.z = z;
+    offset.multiplyScalar(1 - 0.035 * t * t);
+    posV.copy(targetV).add(offset);
+
+    camera.position.copy(posV);
+    controls.target.copy(targetV);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(targetV);
+
+    const fov = from.fov + (shot.fov - from.fov) * k;
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+
+    if (t >= 1) nextShot();
+  }
+
+  exitBtn?.addEventListener('click', () => stop());
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') stop();
+  });
+
+  return {
+    start,
+    stop,
+    update,
+    get isActive() {
+      return active;
+    },
+  };
+}

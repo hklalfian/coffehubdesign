@@ -582,3 +582,342 @@ input[type='range']::-moz-range-thumb {
     max-height: calc(100vh - 80px);
   }
 }
+
+/* -------------------------------------------------------- titik info 3D */
+
+.hotspots {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.hotspot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 11px 4px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 14, 18, 0.5);
+  backdrop-filter: blur(10px) saturate(130%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  color: #eaf0f4;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transform-origin: center;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  will-change: transform;
+}
+
+.hotspot:hover,
+.hotspot.is-open {
+  color: #1a1207;
+  border-color: transparent;
+  background: linear-gradient(180deg, #e6b978, var(--accent));
+}
+
+.hotspot-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: hotspot-pulse 2.6s ease-out infinite;
+}
+
+.hotspot:hover .hotspot-dot,
+.hotspot.is-open .hotspot-dot {
+  background: #1a1207;
+  animation: none;
+}
+
+@keyframes hotspot-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(216, 161, 93, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(216, 161, 93, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(216, 161, 93, 0);
+  }
+}
+
+/* kartu keterangan titik info */
+.info-card {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 7;
+  width: 300px;
+  padding: 18px 18px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(28, 33, 39, 0.82), rgba(12, 15, 19, 0.8));
+  backdrop-filter: blur(20px) saturate(125%);
+  -webkit-backdrop-filter: blur(20px) saturate(125%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14px) scale(0.985);
+  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
+}
+
+.info-card.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.info-kicker {
+  margin: 0 0 6px;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.info-card h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.info-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #bcc7ce;
+}
+
+.info-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 14px;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.info-card dt {
+  color: var(--muted);
+}
+
+.info-card dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.info-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: #d5dee4;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.info-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* tombol tur ikut aksen; panel lain tetap netral */
+.tour-toggle {
+  color: var(--accent);
+  border-color: rgba(216, 161, 93, 0.45);
+}
+
+.tour-toggle:hover {
+  color: #1a1207;
+  background: linear-gradient(180deg, #e6b978, var(--accent));
+  border-color: transparent;
+}
+
+/* ------------------------------------------------------- tur sinematik */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s ease, visibility 0.5s;
+}
+
+.tour.is-active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.tour-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8vh;
+  background: #05070a;
+  transition: transform 0.85s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.tour-bar--top {
+  top: 0;
+  transform-origin: top center;
+  transform: scaleY(0);
+}
+
+.tour-bar--bottom {
+  bottom: 0;
+  transform-origin: bottom center;
+  transform: scaleY(0);
+}
+
+.tour.is-active .tour-bar {
+  transform: scaleY(1);
+}
+
+.tour-caption {
+  position: absolute;
+  left: 50%;
+  bottom: calc(8vh + 26px);
+  width: min(560px, 82vw);
+  text-align: center;
+  transform: translateX(-50%) translateY(12px);
+  opacity: 0;
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.tour-caption.is-in {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.tour-kicker {
+  margin: 0 0 8px;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.tour-caption h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+}
+
+.tour-caption > p:last-of-type {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #c6d1d8;
+}
+
+.tour-dots {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.tour-dot {
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+.tour-dot.is-done {
+  background: rgba(216, 161, 93, 0.45);
+}
+
+.tour-dot.is-active {
+  width: 34px;
+  background: var(--accent);
+}
+
+.tour-exit {
+  position: absolute;
+  top: calc(8vh + 20px);
+  right: 24px;
+  pointer-events: auto;
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: #d5dee4;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 14, 18, 0.6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.tour-exit:hover {
+  color: #1a1207;
+  background: linear-gradient(180deg, #e6b978, var(--accent));
+  border-color: transparent;
+}
+
+/* saat tur berjalan, panel & HUD menyingkir supaya layar bersih */
+body.is-touring .panel,
+body.is-touring .top-actions,
+body.is-touring .hint,
+body.is-touring .hud-title,
+body.is-touring .info-card {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.is-touring .top-actions,
+body.is-touring .hint,
+body.is-touring .hud-title {
+  transition: opacity 0.4s ease;
+}
+
+@media (max-width: 760px) {
+  .hotspot-label {
+    display: none;
+  }
+
+  .hotspot {
+    padding: 5px;
+  }
+
+  .info-card {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+  }
+
+  .tour-caption h2 {
+    font-size: 18px;
+  }
+
+  .tour-exit {
+    right: 14px;
+  }
+}

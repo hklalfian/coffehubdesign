@@ -25,6 +25,8 @@
         <button class="time-btn" data-time="senja" type="button">Senja</button>
         <button class="time-btn" data-time="malam" type="button">Malam</button>
       </div>
+      <button class="panel-toggle tour-toggle" id="tour-toggle" type="button">Tur sinematik</button>
+      <button class="panel-toggle is-off" id="hotspot-toggle" type="button">Titik info</button>
       <button class="panel-toggle" id="lock-toggle" type="button">Kunci posisi</button>
       <button class="panel-toggle" id="panel-toggle" type="button" aria-controls="panel" aria-expanded="true">
         Sembunyikan panel
@@ -63,6 +65,28 @@
       <button class="roof-toggle" id="roof-toggle" type="button">Sembunyikan atap</button>
       <button class="roof-toggle save-toggle" id="save-toggle" type="button">Simpan perubahan</button>
     </section>
+
+    <div class="hotspots" id="hotspots" aria-hidden="true"></div>
+
+    <aside class="info-card" id="info-card" aria-hidden="true">
+      <button class="info-close" id="info-close" type="button" aria-label="Tutup keterangan">×</button>
+      <p class="info-kicker">Titik info</p>
+      <h2 id="info-title">&ndash;</h2>
+      <p id="info-text"></p>
+      <dl id="info-facts"></dl>
+    </aside>
+
+    <div class="tour" id="tour" aria-hidden="true">
+      <div class="tour-bar tour-bar--top"></div>
+      <div class="tour-bar tour-bar--bottom"></div>
+      <div class="tour-caption" id="tour-caption" aria-live="polite">
+        <p class="tour-kicker" id="tour-kicker"></p>
+        <h2 id="tour-title"></h2>
+        <p id="tour-text"></p>
+        <div class="tour-dots" id="tour-dots"></div>
+      </div>
+      <button class="tour-exit" id="tour-exit" type="button">Keluar tur · Esc</button>
+    </div>
 
     <div class="grain" aria-hidden="true"></div>
 

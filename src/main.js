@@ -10,6 +10,8 @@ import { createCampingArea } from './seating.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createPipeline } from './pipeline.js';
 import { createPlacement, createCameraRig } from './interaction.js';
+import { createTour } from './tour.js';
+import { createHotspots } from './hotspots.js';
 
 /* --------------------------------------------------------------- parameter */
 
@@ -28,7 +30,8 @@ const params = {
 
 const container = document.getElementById('app');
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 520);
+const BASE_FOV = 42;
+const camera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / window.innerHeight, 0.05, 520);
 camera.position.set(8.2, 5.2, -2.6);
 
 const { renderer, composer, bloomPass, gradePass, setSize: resizePipeline } = createPipeline({
@@ -204,8 +207,27 @@ function applyView(name, animate = true) {
     toTarget: view.target,
     fromUp: camera.up.clone(),
     toUp: view.up,
+    fromFov: camera.fov,
+    toFov: BASE_FOV,
     start: performance.now(),
     duration: 900,
+  };
+  controls.enabled = false;
+}
+
+/** Terbang bebas ke satu sudut (dipakai titik info 3D). */
+function flyTo({ pos, target, fov = BASE_FOV, duration = 1500 }) {
+  tween = {
+    fromPos: camera.position.clone(),
+    toPos: new THREE.Vector3(...pos),
+    fromTarget: controls.target.clone(),
+    toTarget: new THREE.Vector3(...target),
+    fromUp: camera.up.clone(),
+    toUp: new THREE.Vector3(0, 1, 0),
+    fromFov: camera.fov,
+    toFov: fov,
+    start: performance.now(),
+    duration,
   };
   controls.enabled = false;
 }
@@ -216,11 +238,7 @@ const ui = createUI({
   params,
   onChange: () => requestRebuild(),
   onView: (name) => applyView(name, true),
-  onTime: (time) => {
-    env.setMode(time);
-    document.body.classList.toggle('is-night', time === 'malam');
-    document.body.classList.toggle('is-dusk', time === 'senja');
-  },
+  onTime: (time) => setTimeOfDay(time),
   onRoofToggle: (visible) => {
     roofVisible = visible;
     if (model) model.userData.roof.visible = visible;
@@ -241,7 +259,61 @@ function requestRebuild() {
   });
 }
 
-/* ------------------------------------------------------------------ start */
+/** Ganti waktu tampilan (dipakai tombol waktu dan tur sinematik). */
+const timeButtons = Array.from(document.querySelectorAll('.time-btn'));
+function setTimeOfDay(time) {
+  env.setMode(time);
+  document.body.classList.toggle('is-night', time === 'malam');
+  document.body.classList.toggle('is-dusk', time === 'senja');
+  for (const btn of timeButtons) btn.classList.toggle('is-active', btn.dataset.time === time);
+}
+
+/* ------------------------------------------------------- tur & titik info */
+
+let hotspots = null;
+
+// label kode sisi (S1..S6) melayang di luar dinding: disembunyikan saat tur
+// supaya layar bersih, lalu dimunculkan lagi setelah tur selesai
+function setSideLabels(visible) {
+  if (!model) return;
+  model.traverse((obj) => {
+    if (obj.name && obj.name.startsWith('side-')) obj.visible = visible;
+  });
+}
+
+const tour = createTour({
+  camera,
+  controls,
+  setTime: setTimeOfDay,
+  onStage: (on) => {
+    hotspots.setEnabled(!on);
+    setSideLabels(!on);
+  },
+});
+
+hotspots = createHotspots({
+  camera,
+  renderer,
+  onSelect: (point) => {
+    tween = null;
+    flyTo(point.fly);
+  },
+});
+
+document.getElementById('tour-toggle').addEventListener('click', () => {
+  tween = null;
+  hotspots.close();
+  tour.start();
+});
+
+// penanda titik info bisa disembunyikan supaya tampilan bersih
+const hotspotBtn = document.getElementById('hotspot-toggle');
+let hotspotsOn = true;
+hotspotBtn.addEventListener('click', () => {
+  hotspotsOn = !hotspotsOn;
+  hotspots.setEnabled(hotspotsOn);
+  hotspotBtn.classList.toggle('is-off', !hotspotsOn);
+});
 
 rebuild();
 applyView('perspective', false);
@@ -266,13 +338,20 @@ let lastFrame = performance.now();
 function animate(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
-  if (tween) {
+  if (tour.isActive) {
+    tour.update(dt);
+  } else if (tween) {
     const t = Math.min(1, (now - tween.start) / tween.duration);
     const e = easeInOutCubic(t);
     camera.position.lerpVectors(tween.fromPos, tween.toPos, e);
     controls.target.lerpVectors(tween.fromTarget, tween.toTarget, e);
     camera.up.lerpVectors(tween.fromUp, tween.toUp, e).normalize();
     camera.lookAt(controls.target);
+    const fov = tween.fromFov + (tween.toFov - tween.fromFov) * e;
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
     if (t >= 1) {
       tween = null;
       controls.enabled = true;
@@ -289,6 +368,7 @@ function animate(now) {
   landscape.updateLod(camera.position);
   env.update(dt);
   atmosphere.update(dt, env.night, env.sunDir);
+  hotspots.update();
   bloomPass.strength = 0.28 + 0.26 * env.night;
   bloomPass.threshold = 0.94 - 0.16 * env.night;
   gradePass.uniforms.uTime.value = now * 0.001;
@@ -316,6 +396,9 @@ window.__kopi = {
     return model;
   },
   applyView,
+  flyTo,
+  tour,
+  hotspots,
   rebuild,
   currentView: () => currentView,
 };
