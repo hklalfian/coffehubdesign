@@ -11,44 +11,48 @@ const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 
 const SHOTS = [
   {
-    pos: [-5.6, 1.95, -6.3],
-    target: [0.35, 1.5, -1.6],
+    // dekat dengan bukaan bar: counter memenuhi setengah bawah frame
+    pos: [-2.6, 1.45, -5.2],
+    target: [0.45, 1.55, -2.4],
     fov: 44,
-    dur: 8,
+    dur: 7.5,
     time: 'pagi',
-    title: 'Kios kopi di sudut taman',
-    text: 'Kontainer 5,5 × 4,0 m dengan denah L. Satu unit sama dengan satu meter, jadi semua ukuran di gambar ini ukuran asli.',
+    title: 'Bukaan bar',
+    text: 'Kontainer 5,5 × 4,0 m dengan denah L. Bukaan bar 5,5 m dibiarkan terbuka penuh di atas counter.',
   },
   {
-    pos: [-3.2, 1.55, -4.5],
-    target: [0.5, 1.4, -1.6],
-    fov: 46,
+    // mundur ke ujung deck: bar, deck, dan planter masuk satu frame
+    pos: [-2.9, 1.55, -6.4],
+    target: [0.3, 1.5, -1.6],
+    fov: 44,
     dur: 7,
     time: 'siang',
-    title: 'Bar dan deck',
-    text: 'Bukaan bar selebar 5,5 m dengan kanopi miring 2 m. Counter kayu penuh dari depan ke belakang, deck menonjol 1,55 m.',
+    title: 'Deck dan kanopi',
+    text: 'Kanopi miring 2 m menaungi deck kayu yang menonjol 1,55 m, cukup untuk tamu yang menunggu pesanan.',
   },
   {
-    pos: [-1.35, 1.5, -6.5],
-    target: [0.3, 1.75, 0.6],
-    fov: 52,
-    dur: 7.5,
+    // detail counter: cangkir, mesin, lampu tumblr, jendela bulat
+    pos: [-2.4, 1.55, -4.9],
+    target: [0.45, 1.5, -2.6],
+    fov: 46,
+    dur: 7,
     time: 'senja',
-    // lampu di dekat kamera: bloom ditekan supaya kayu & bohlam tetap bertekstur
+    // lampu dekat kamera: bloom ditekan supaya kayu & bohlam tetap bertekstur
     grade: { exposure: 0.9, bloom: 0.55, threshold: 0.05 },
-    title: 'Lampu menyala',
-    text: 'Saat senja, lampu tumblr di bawah kanopi dan papan nama mengambil alih. Sorot pohon dan kunang-kunang mengisi taman.',
+    title: 'Detail bar',
+    text: 'Susunan kerja barista: cangkir, mesin espresso, dan lampu tumblr yang menggantung di bawah soffit kayu.',
   },
   {
-    pos: [-7.0, 3.2, -10.0],
-    target: [0.8, 1.5, -2.2],
-    fov: 40,
+    // hero malam: papan nama menyala, seluruh kios masuk frame
+    pos: [-4.6, 2.05, -9.0],
+    target: [0.35, 2.15, -2.9],
+    fov: 30,
     dur: 9,
     time: 'malam',
     // tembakan malam paling dekat: eksposur & bloom turun, ambang bloom naik
     grade: { exposure: 0.78, bloom: 0.4, threshold: 0.1 },
     title: 'Malam di CoffeHub',
-    text: 'Satu kios, satu sudut taman. Tur selesai — kamera bebas dipakai lagi untuk melihat dari dekat.',
+    text: 'Papan nama dan lampu hangat mengambil alih. Tur selesai — kamera bebas dipakai lagi untuk melihat dari dekat.',
   },
 ];
 
