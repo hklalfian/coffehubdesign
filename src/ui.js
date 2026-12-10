@@ -117,14 +117,17 @@ export function createUI({ params, onChange, onView, onRoofToggle, onTime, onLoc
   const panelEl = document.getElementById('panel');
   const panelBtn = document.getElementById('panel-toggle');
   let panelHidden = false;
-  if (panelEl && panelBtn) {
-    const syncPanel = () => {
-      panelEl.classList.toggle('is-hidden', panelHidden);
-      panelEl.toggleAttribute('inert', panelHidden);
-      panelBtn.textContent = panelHidden ? 'Munculkan panel' : 'Sembunyikan panel';
-      panelBtn.setAttribute('aria-expanded', String(!panelHidden));
-      panelBtn.classList.toggle('is-off', panelHidden);
-    };
+  // syncPanel dipakai juga oleh setPanelHidden (keadaan dari tautan), jadi
+  // diletakkan di lingkup modul, bukan di dalam blok if.
+  const syncPanel = () => {
+    if (!panelEl || !panelBtn) return;
+    panelEl.classList.toggle('is-hidden', panelHidden);
+    panelEl.toggleAttribute('inert', panelHidden);
+    panelBtn.textContent = panelHidden ? 'Munculkan panel' : 'Sembunyikan panel';
+    panelBtn.setAttribute('aria-expanded', String(!panelHidden));
+    panelBtn.classList.toggle('is-off', panelHidden);
+  };
+  if (panelBtn) {
     panelBtn.addEventListener('click', () => {
       panelHidden = !panelHidden;
       syncPanel();
@@ -183,10 +186,17 @@ export function createUI({ params, onChange, onView, onRoofToggle, onTime, onLoc
     }
   }
 
+  /** Dipakai saat keadaan panel dibaca dari tautan yang dibagikan. */
+  function setPanelHidden(hidden) {
+    panelHidden = hidden;
+    syncPanel();
+  }
+
   return {
     setReadout,
     setSides,
     setViewActive,
+    setPanelHidden,
     syncParams,
     isRoofVisible: () => roofVisible,
     isLocked: () => locked,

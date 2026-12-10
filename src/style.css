@@ -921,3 +921,66 @@ body.is-touring .hud-title {
     right: 14px;
   }
 }
+
+/* --------------------------------------------- aksi panel: bagi & presentasi */
+
+.panel-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.panel-action {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: #e3ebf1;
+  padding: 10px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.panel-action:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.panel-action.is-primary {
+  color: #1a1207;
+  font-weight: 600;
+  border-color: transparent;
+  background: linear-gradient(180deg, #e6b978, var(--accent));
+  box-shadow: 0 8px 20px rgba(216, 161, 93, 0.22);
+}
+
+.panel-action.is-primary:hover {
+  background: linear-gradient(180deg, #efc78d, #e0ac68);
+}
+
+.panel-action.is-saved {
+  color: #0d2318;
+  border-color: transparent;
+  background: linear-gradient(180deg, #9fe3b4, #6fcf8e);
+}
+
+body.is-night .panel-action.is-primary {
+  background: linear-gradient(180deg, #f0c78c, #dca45f);
+}
+
+/* mode presentasi: layar penuh, hanya kios dan tur yang terlihat */
+body.is-presenting .panel,
+body.is-presenting .top-actions,
+body.is-presenting .hint,
+body.is-presenting .hud-title {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.is-presenting {
+  cursor: none;
+}

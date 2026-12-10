@@ -12,6 +12,7 @@ import { createPipeline } from './pipeline.js';
 import { createPlacement, createCameraRig } from './interaction.js';
 import { createTour } from './tour.js';
 import { createHotspots } from './hotspots.js';
+import { readState, writeState } from './urlstate.js';
 
 /* --------------------------------------------------------------- parameter */
 
@@ -237,8 +238,14 @@ function flyTo({ pos, target, fov = BASE_FOV, duration = 1500 }) {
 const ui = createUI({
   params,
   onChange: () => requestRebuild(),
-  onView: (name) => applyView(name, true),
-  onTime: (time) => setTimeOfDay(time),
+  onView: (name) => {
+    applyView(name, true);
+    persist(1300);
+  },
+  onTime: (time) => {
+    setTimeOfDay(time);
+    persist(200);
+  },
   onRoofToggle: (visible) => {
     roofVisible = visible;
     if (model) model.userData.roof.visible = visible;
@@ -288,6 +295,10 @@ const tour = createTour({
   onStage: (on) => {
     hotspots.setEnabled(!on);
     setSideLabels(!on);
+    if (!on) {
+      endPresentation();
+      persist(400);
+    }
   },
 });
 
@@ -313,11 +324,111 @@ hotspotBtn.addEventListener('click', () => {
   hotspotsOn = !hotspotsOn;
   hotspots.setEnabled(hotspotsOn);
   hotspotBtn.classList.toggle('is-off', !hotspotsOn);
+  persist(150);
 });
+
+/* --------------------------------------------- tautan & mode presentasi */
+
+/** Keadaan tampilan yang disimpan ke alamat halaman. */
+function currentState() {
+  return {
+    time: env.mode,
+    cam: [
+      camera.position.x,
+      camera.position.y,
+      camera.position.z,
+      controls.target.x,
+      controls.target.y,
+      controls.target.z,
+      camera.fov,
+    ]
+      .map((v) => v.toFixed(2))
+      .join(','),
+    panelHidden: document.getElementById('panel').classList.contains('is-hidden'),
+    hotspots: hotspotsOn,
+  };
+}
+
+let persistTimer = null;
+function persist(delay = 500) {
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    if (tour.isActive) return;
+    writeState(currentState());
+  }, delay);
+}
+
+function endPresentation() {
+  document.body.classList.remove('is-presenting');
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+}
+
+// presentasi: layar penuh, panel menyingkir, tur langsung jalan
+document.getElementById('present-toggle').addEventListener('click', () => {
+  document.body.classList.add('is-presenting');
+  const root = document.documentElement;
+  if (!document.fullscreenElement && root.requestFullscreen) {
+    root.requestFullscreen().catch(() => {});
+  }
+  window.setTimeout(() => tour.start(), 380);
+});
+
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) document.body.classList.remove('is-presenting');
+});
+
+// bagikan: alamat sudah memuat keadaan sekarang, jadi cukup salin
+const shareBtn = document.getElementById('share-toggle');
+let shareTimer = null;
+shareBtn.addEventListener('click', () => {
+  clearTimeout(persistTimer);
+  writeState(currentState());
+  const url = window.location.href;
+
+  // umpan balik tampil langsung; izin clipboard tidak menahan tombol
+  shareBtn.textContent = 'Tautan disalin ✓';
+  shareBtn.classList.add('is-saved');
+  clearTimeout(shareTimer);
+  shareTimer = window.setTimeout(() => {
+    shareBtn.textContent = 'Bagikan tautan';
+    shareBtn.classList.remove('is-saved');
+  }, 1800);
+
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(url).catch(() => window.prompt('Salin tautan ini:', url));
+  } else {
+    window.prompt('Salin tautan ini:', url);
+  }
+});
+
+controls.addEventListener('end', () => persist());
+document.getElementById('panel-toggle').addEventListener('click', () => persist(150));
 
 rebuild();
 applyView('perspective', false);
 ui.setReadout(model.userData.metrics);
+
+/* ------------------------------------------- keadaan awal dari tautan */
+
+const initial = readState();
+if (initial.time) setTimeOfDay(initial.time);
+if (initial.cam) {
+  camera.position.fromArray(initial.cam.pos);
+  controls.target.fromArray(initial.cam.target);
+  camera.fov = initial.cam.fov;
+  camera.updateProjectionMatrix();
+  controls.update();
+} else if (initial.view) {
+  ui.setViewActive(initial.view);
+  applyView(initial.view, false);
+}
+if (initial.panelHidden) ui.setPanelHidden(true);
+if (initial.hotspots === false) {
+  hotspotsOn = false;
+  hotspots.setEnabled(false);
+  hotspotBtn.classList.add('is-off');
+}
+if (initial.autoplay) window.setTimeout(() => tour.start(), 700);
 
 /* ----------------------------------------------------------------- render */
 
