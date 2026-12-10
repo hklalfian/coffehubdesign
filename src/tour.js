@@ -34,6 +34,8 @@ const SHOTS = [
     fov: 52,
     dur: 7.5,
     time: 'senja',
+    // lampu di dekat kamera: bloom ditekan supaya kayu & bohlam tetap bertekstur
+    grade: { exposure: 0.9, bloom: 0.55, threshold: 0.05 },
     title: 'Lampu menyala',
     text: 'Saat senja, lampu tumblr di bawah kanopi dan papan nama mengambil alih. Sorot pohon dan kunang-kunang mengisi taman.',
   },
@@ -43,6 +45,8 @@ const SHOTS = [
     fov: 40,
     dur: 9,
     time: 'malam',
+    // tembakan malam paling dekat: eksposur & bloom turun, ambang bloom naik
+    grade: { exposure: 0.78, bloom: 0.4, threshold: 0.1 },
     title: 'Malam di CoffeHub',
     text: 'Satu kios, satu sudut taman. Tur selesai — kamera bebas dipakai lagi untuk melihat dari dekat.',
   },
@@ -145,6 +149,13 @@ export function createTour({ camera, controls, setTime, onStage }) {
     onStage?.(false);
   }
 
+  /** Lompat langsung ke satu tembakan (dipakai untuk memeriksa tampilan). */
+  function jump(i) {
+    start();
+    index = Math.max(0, Math.min(SHOTS.length - 1, i)) - 1;
+    nextShot();
+  }
+
   function finish() {
     // selesai: kamera tetap di tembakan terakhir, kontrol dikembalikan
     active = false;
@@ -205,9 +216,17 @@ export function createTour({ camera, controls, setTime, onStage }) {
   return {
     start,
     stop,
+    jump,
     update,
     get isActive() {
       return active;
+    },
+    /** Penyesuaian bloom/eksposur untuk tembakan yang sedang jalan. */
+    get grade() {
+      return active ? SHOTS[index].grade ?? null : null;
+    },
+    get debug() {
+      return { index, t, active, shots: SHOTS.length };
     },
   };
 }

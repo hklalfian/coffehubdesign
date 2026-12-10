@@ -543,6 +543,9 @@ export function createEnvironment(renderer, scene, materials) {
     get night() {
       return state.night;
     },
+    get exposure() {
+      return state.exposure;
+    },
     get mode() {
       return mode;
     },

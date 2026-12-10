@@ -333,6 +333,25 @@ window.addEventListener('resize', onResize);
 renderer.shadowMap.autoUpdate = false;
 let shadowTick = 0;
 
+// Tembakan malam di tur memakai lampu sangat dekat dengan kamera. Bloom dan
+// eksposurnya diturunkan bertahap (bukan dipotong keras) supaya counter dan
+// bohlam tetap punya detail, tidak menjadi blok putih.
+let exposureMul = 1;
+let bloomMul = 1;
+let thresholdAdd = 0;
+
+function applyGrade(dt) {
+  const grade = tour.grade;
+  const k = 1 - Math.exp(-dt * 5);
+  exposureMul += ((grade?.exposure ?? 1) - exposureMul) * k;
+  bloomMul += ((grade?.bloom ?? 1) - bloomMul) * k;
+  thresholdAdd += ((grade?.threshold ?? 0) - thresholdAdd) * k;
+
+  renderer.toneMappingExposure = env.exposure * exposureMul;
+  bloomPass.strength = (0.28 + 0.26 * env.night) * bloomMul;
+  bloomPass.threshold = 0.94 - 0.16 * env.night + thresholdAdd;
+}
+
 let lastFrame = performance.now();
 
 function animate(now) {
@@ -369,8 +388,7 @@ function animate(now) {
   env.update(dt);
   atmosphere.update(dt, env.night, env.sunDir);
   hotspots.update();
-  bloomPass.strength = 0.28 + 0.26 * env.night;
-  bloomPass.threshold = 0.94 - 0.16 * env.night;
+  applyGrade(dt);
   gradePass.uniforms.uTime.value = now * 0.001;
   gradePass.uniforms.uNight.value = env.night;
 
