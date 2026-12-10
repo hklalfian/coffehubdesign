@@ -16,6 +16,8 @@ import { readState, writeState } from './urlstate.js';
 
 /* --------------------------------------------------------------- parameter */
 
+// Ukuran kontainer sudah dipatok bersama klien. Nilai ini tidak diubah dari
+// panel lagi, jadi tidak ada slider ukuran.
 const params = {
   mainLength: 3.0,
   mainWidth: 1.5,
@@ -236,8 +238,6 @@ function flyTo({ pos, target, fov = BASE_FOV, duration = 1500 }) {
 /* --------------------------------------------------------------------- UI */
 
 const ui = createUI({
-  params,
-  onChange: () => requestRebuild(),
   onView: (name) => {
     applyView(name, true);
     persist(1300);
@@ -255,16 +255,6 @@ const ui = createUI({
   // pengaman), lalu konfirmasi ditampilkan oleh tombolnya
   onSave: () => placement.save(),
 });
-
-let rebuildQueued = false;
-function requestRebuild() {
-  if (rebuildQueued) return;
-  rebuildQueued = true;
-  requestAnimationFrame(() => {
-    rebuildQueued = false;
-    rebuild();
-  });
-}
 
 /** Ganti waktu tampilan (dipakai tombol waktu dan tur sinematik). */
 const timeButtons = Array.from(document.querySelectorAll('.time-btn'));

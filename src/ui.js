@@ -1,62 +1,14 @@
-const SLIDERS = [
-  { key: 'mainLength', label: 'Lengan utama · panjang', min: 2.4, max: 6, step: 0.05, digits: 2 },
-  { key: 'mainWidth', label: 'Lengan utama · lebar', min: 1.2, max: 2.6, step: 0.05, digits: 2 },
-  { key: 'sideLength', label: 'Lengan samping · panjang', min: 2, max: 6, step: 0.05, digits: 2 },
-  { key: 'sideWidth', label: 'Lengan samping · lebar', min: 1, max: 2, step: 0.05, digits: 2 },
-  { key: 'height', label: 'Tinggi', min: 1.8, max: 3.4, step: 0.05, digits: 2 },
-  { key: 'wallThickness', label: 'Tebal dinding', min: 0.03, max: 0.12, step: 0.005, digits: 3 },
-  { key: 'frameSize', label: 'Tebal rangka', min: 0.04, max: 0.12, step: 0.005, digits: 3 },
-];
-
 export function num(value, digits = 2) {
   return value.toFixed(digits).replace('.', ',');
 }
 
 /**
- * Panel kontrol: slider parameter, tombol sudut pandang, readout, toggle atap.
+ * Panel kontrol: tombol sudut pandang, readout, kode sisi, toggle atap.
+ * Ukuran kontainer sudah dipatok, jadi tidak ada slider ukuran di sini.
  * Modul ini hanya mengurus DOM & event; pembangunan model ada di geometry.js.
  */
-export function createUI({ params, onChange, onView, onRoofToggle, onTime, onLock, onSave }) {
-  const slidersEl = document.getElementById('sliders');
+export function createUI({ onView, onRoofToggle, onTime, onLock, onSave }) {
   const sidesEl = document.getElementById('sides');
-  const inputs = new Map();
-
-  for (const def of SLIDERS) {
-    const row = document.createElement('label');
-    row.className = 'slider-row';
-
-    const head = document.createElement('span');
-    head.className = 'slider-head';
-
-    const name = document.createElement('span');
-    name.className = 'slider-name';
-    name.textContent = def.label;
-
-    const value = document.createElement('b');
-    value.className = 'slider-value';
-    value.textContent = `${num(params[def.key], def.digits)} m`;
-
-    head.append(name, value);
-
-    const input = document.createElement('input');
-    input.type = 'range';
-    input.min = String(def.min);
-    input.max = String(def.max);
-    input.step = String(def.step);
-    input.value = String(params[def.key]);
-    input.setAttribute('aria-label', def.label);
-
-    input.addEventListener('input', () => {
-      const v = Number(input.value);
-      params[def.key] = v;
-      value.textContent = `${num(v, def.digits)} m`;
-      onChange();
-    });
-
-    inputs.set(def.key, { input, value, def });
-    row.append(head, input);
-    slidersEl.append(row);
-  }
 
   const viewButtons = Array.from(document.querySelectorAll('.view-btn'));
   for (const btn of viewButtons) {
@@ -179,13 +131,6 @@ export function createUI({ params, onChange, onView, onRoofToggle, onTime, onLoc
     }
   }
 
-  function syncParams(p) {
-    for (const [key, entry] of inputs) {
-      entry.input.value = String(p[key]);
-      entry.value.textContent = `${num(p[key], entry.def.digits)} m`;
-    }
-  }
-
   /** Dipakai saat keadaan panel dibaca dari tautan yang dibagikan. */
   function setPanelHidden(hidden) {
     panelHidden = hidden;
@@ -197,7 +142,6 @@ export function createUI({ params, onChange, onView, onRoofToggle, onTime, onLoc
     setSides,
     setViewActive,
     setPanelHidden,
-    syncParams,
     isRoofVisible: () => roofVisible,
     isLocked: () => locked,
   };
