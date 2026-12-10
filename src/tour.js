@@ -9,6 +9,8 @@ import * as THREE from 'three';
 
 const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 
+// `via` = titik antara untuk jalur kamera. Dipakai supaya kamera berbelok
+// mengelilingi bangunan, bukan menembus dinding atau counter.
 const SHOTS = [
   {
     // dekat dengan bukaan bar: counter memenuhi setengah bawah frame
@@ -43,16 +45,40 @@ const SHOTS = [
     text: 'Susunan kerja barista: cangkir, mesin espresso, dan lampu tumblr yang menggantung di bawah soffit kayu.',
   },
   {
-    // hero malam: papan nama menyala, seluruh kios masuk frame
-    pos: [-4.6, 2.05, -9.0],
-    target: [0.35, 2.15, -2.9],
-    fov: 30,
+    // sudut PPOB di sisi timur; kamera memutari ujung belakang kios dulu
+    pos: [5.2, 1.9, 1.2],
+    target: [2.95, 1.55, -0.9],
+    fov: 44,
+    dur: 8,
+    time: 'senja',
+    grade: { exposure: 0.9, bloom: 0.55, threshold: 0.05 },
+    via: [
+      [-2.4, 1.9, -6.9],
+      [1.6, 2.3, -8.0],
+      [5.6, 2.2, -3.6],
+    ],
+    title: 'Sudut PPOB',
+    text: 'Bilik layanan di ujung lengan utama: dinding tosca dengan pita putih dan oranye, jendela layanan sejajar meja kasir.',
+  },
+  {
+    // dari balik bar, mata kamera berada di jalur barista; masuk lewat atas
+    // counter lalu turun, jadi tidak menembus counter atau dinding
+    pos: [0.95, 1.72, -2.6],
+    target: [0.42, 1.3, -4.5],
+    fov: 56,
     dur: 9,
     time: 'malam',
-    // tembakan malam paling dekat: eksposur & bloom turun, ambang bloom naik
     grade: { exposure: 0.78, bloom: 0.4, threshold: 0.1 },
-    title: 'Malam di CoffeHub',
-    text: 'Papan nama dan lampu hangat mengambil alih. Tur selesai — kamera bebas dipakai lagi untuk melihat dari dekat.',
+    via: [
+      [5.6, 2.2, -3.4],
+      [1.6, 2.1, -7.9],
+      [-1.4, 1.75, -6.6],
+      [-1.5, 1.7, -1.0],
+      [-0.4, 1.7, -0.35],
+      [0.8, 1.72, -0.55],
+    ],
+    title: 'Dari balik bar',
+    text: 'Jalur barista selebar 1,1 m: mesin espresso, rak cangkir, dan dapur di ujungnya. Tur selesai — kamera bebas dipakai lagi.',
   },
 ];
 
@@ -78,6 +104,7 @@ export function createTour({ camera, controls, setTime, onStage }) {
   let t = 0;
   let from = null;
   let saved = null;
+  let path = null;
 
   const toPos = new THREE.Vector3();
   const toTarget = new THREE.Vector3();
@@ -111,6 +138,11 @@ export function createTour({ camera, controls, setTime, onStage }) {
       target: controls.target.clone(),
       fov: camera.fov,
     };
+    // jalur halus melewati titik `via`: kamera berbelok mengelilingi kios
+    const points = [camera.position.clone()];
+    for (const p of shot.via ?? []) points.push(new THREE.Vector3(...p));
+    points.push(new THREE.Vector3(...shot.pos));
+    path = new THREE.CatmullRomCurve3(points, false, 'centripetal');
     t = 0;
     setTime?.(shot.time);
     showCaption(shot, index);
@@ -181,9 +213,8 @@ export function createTour({ camera, controls, setTime, onStage }) {
 
     // gerak utama selesai di 62% durasi, sisanya melayang pelan
     const k = easeInOutSine(Math.min(1, t / 0.62));
-    toPos.fromArray(shot.pos);
     toTarget.fromArray(shot.target);
-    posV.lerpVectors(from.pos, toPos, k);
+    path.getPoint(k, posV);
     targetV.lerpVectors(from.target, toTarget, k);
 
     // drift: kamera menggeser sedikit mengelilingi target supaya hidup
@@ -231,6 +262,16 @@ export function createTour({ camera, controls, setTime, onStage }) {
     },
     get debug() {
       return { index, t, active, shots: SHOTS.length };
+    },
+    /** Sampel jalur kamera satu tembakan (untuk memeriksa tabrakan). */
+    samplePath(i, n = 48) {
+      const shot = SHOTS[i];
+      const prev = i > 0 ? SHOTS[i - 1].pos : shot.pos;
+      const points = [new THREE.Vector3(...prev)];
+      for (const p of shot.via ?? []) points.push(new THREE.Vector3(...p));
+      points.push(new THREE.Vector3(...shot.pos));
+      const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+      return curve.getSpacedPoints(n).map((p) => p.toArray());
     },
   };
 }
