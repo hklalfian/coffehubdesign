@@ -13,8 +13,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
  * kanvas krem dengan jahitan dan badge TRAILTOP. Ukuran luar ±52 cm lebar,
  * 78 cm tinggi, 52 cm dalam (ukuran L pada referensi).
  *
- * Tiap "pair" = 1 meja + 4 kursi (2 di tiap sisi panjang). 4 pair di halaman
- * depan (sisi S6, keluar -x) dan 6 pair di belakang kios (sisi S5, z = -5,5).
+ * Tiap "pair" = 1 meja + 4 kursi (2 di tiap sisi panjang). Total 22 pair:
+ * 8 di halaman depan (sisi S6, keluar -x) dan 14 di belakang kios (sisi S5).
  */
 
 /** Satu "pair" muat dalam ±0,95 × ±0,7 m; jarak antar pair ≥ 2,7 m. */
@@ -31,6 +31,20 @@ const PAIRS = [
   { x: -2.2, z: -10.4, rot: -0.1 },
   { x: 0.75, z: -10.4, rot: 0.07 },
   { x: 3.7, z: -10.4, rot: -0.05 },
+  // --- halaman depan, lanjutan ke belakang
+  { x: -4.9, z: -6.9, rot: 0.05 },
+  { x: -7.4, z: -6.9, rot: -0.06 },
+  { x: -4.9, z: -9.6, rot: 0.08 },
+  { x: -7.4, z: -9.6, rot: -0.03 },
+  // --- belakang kios: dua baris empat kolom
+  { x: -2.2, z: -7.6, rot: 0.06 },
+  { x: 0.75, z: -7.6, rot: -0.07 },
+  { x: 3.7, z: -7.6, rot: 0.04 },
+  { x: 6.65, z: -7.6, rot: -0.09 },
+  { x: -2.2, z: -10.4, rot: 0.1 },
+  { x: 0.75, z: -10.4, rot: -0.05 },
+  { x: 3.7, z: -10.4, rot: 0.03 },
+  { x: 6.65, z: -10.4, rot: 0.07 },
 ];
 
 /* ------------------------------------------------------------- tekstur kain */
