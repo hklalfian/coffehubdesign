@@ -143,6 +143,12 @@ function refreshBushes() {
 
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
+// Layar tegak butuh lensa lebih lebar: sudut pandang mendatar sangat sempit,
+// jadi tanpa ini kios hanya terlihat sebagian.
+const PORTRAIT_FOV = 58;
+const isPortrait = () => camera.aspect < 1.05;
+const viewFov = () => (isPortrait() ? PORTRAIT_FOV : BASE_FOV);
+
 let tween = null;
 let currentView = 'perspective';
 
@@ -154,10 +160,14 @@ function computeView(name) {
   });
   const center = box.getCenter(new THREE.Vector3());
   const sphere = box.getBoundingSphere(new THREE.Sphere());
-  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const vFov = THREE.MathUtils.degToRad(viewFov());
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
   const fit = Math.max(sphere.radius / Math.sin(vFov / 2), sphere.radius / Math.sin(hFov / 2));
-  const dist = fit * (camera.aspect < 1.3 ? 1.04 : 0.85);
+  // Layar tegak: jarak "muat penuh" akan mundur sampai ke balik pepohonan, jadi
+  // jarak dibatasi. Kios tampil lebih dekat dan lebih tinggi, bukan kecil di tengah.
+  const portrait = isPortrait();
+  const portraitFit = camera.aspect > 0.62 ? 0.74 : 0.62;
+  const dist = portrait ? Math.min(Math.max(fit * portraitFit, 8), 12) : fit * (camera.aspect < 1.3 ? 1.04 : 0.85);
   const target = new THREE.Vector3(center.x, center.y * 0.86, center.z);
 
   if (name === 'top') {
@@ -174,7 +184,11 @@ function computeView(name) {
     side: new THREE.Vector3(0.02, 0.3, 1.0),
     back: new THREE.Vector3(0.02, 0.3, -1.0),
   };
-  const dir = (presets[name] ?? new THREE.Vector3(-1.0, 0.09, 0.82)).normalize();
+  // pada layar tegak, sudut perspektif diambil dari sisi PPOB yang lebih terbuka
+  const dir = (
+    presets[name] ??
+    (portrait ? new THREE.Vector3(0.45, 0.35, 0.8) : new THREE.Vector3(-1.0, 0.09, 0.82))
+  ).normalize();
   const pos = center.clone().add(dir.multiplyScalar(dist));
   // geser sedikit ke kanan layar supaya model tidak tertutup panel kiri
   const zAxis = pos.clone().sub(target).normalize();
@@ -185,22 +199,25 @@ function computeView(name) {
     pos.addScaledVector(screenRight, -shift);
     target.addScaledVector(screenRight, -shift);
   }
-  // layar sempit: naikkan model supaya tidak tertutup panel bawah
-  if (camera.aspect < 0.95) {
-    const lift = dist * 0.1;
-    pos.y -= lift;
-    target.y -= lift;
+  // layar tegak: pandangan diturunkan supaya kios berada di bagian atas layar,
+  // tidak tertutup panel bawah
+  if (portrait) {
+    target.y -= dist * 0.2;
+    pos.y = Math.max(pos.y, 2.2);
   }
   return { pos, target, up: new THREE.Vector3(0, 1, 0) };
 }
 
 function applyView(name, animate = true) {
   const view = computeView(name);
+  const fov = viewFov();
   currentView = name;
   if (!animate) {
     camera.position.copy(view.pos);
     camera.up.copy(view.up);
     controls.target.copy(view.target);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
     camera.lookAt(controls.target);
     controls.update();
     return;
@@ -213,7 +230,7 @@ function applyView(name, animate = true) {
     fromUp: camera.up.clone(),
     toUp: view.up,
     fromFov: camera.fov,
-    toFov: BASE_FOV,
+    toFov: fov,
     start: performance.now(),
     duration: 900,
   };
@@ -462,10 +479,21 @@ if (initial.autoplay) window.setTimeout(() => tour.start(), 700);
 
 /* ----------------------------------------------------------------- render */
 
+// Saat ponsel diputar (tegak ↔ mendatar), bingkai kamera disusun ulang. Ukuran
+// layar yang berubah sedikit (bilah alamat) tidak mengubah pandangan pengguna.
+let wasPortrait = isPortrait();
+
 function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   resizePipeline(window.innerWidth, window.innerHeight);
+
+  const nowPortrait = isPortrait();
+  if (nowPortrait === wasPortrait) return;
+  wasPortrait = nowPortrait;
+  camera.fov = viewFov();
+  camera.updateProjectionMatrix();
+  if (!tour.isActive && !tween) applyView(currentView, false);
 }
 window.addEventListener('resize', onResize);
 
