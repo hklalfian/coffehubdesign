@@ -154,7 +154,7 @@ function drawBsiLockup(ctx, dx, dy, dw, dh) {
   );
 }
 
-const PPOB_AMBER = '#f9ad3c';
+const PPOB_AMBER = '#e0a04b';
 
 /** Lightbox papan PPOB: tosca bergradasi, logo BSI putih, aksen oranye. */
 function paintPpobSign(canvas) {
@@ -162,9 +162,9 @@ function paintPpobSign(canvas) {
   const H = canvas.height;
   const ctx = canvas.getContext('2d');
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#07544d');
-  bg.addColorStop(0.6, '#0b7b73');
-  bg.addColorStop(1, '#0f958c');
+  bg.addColorStop(0, '#05413c');
+  bg.addColorStop(0.6, '#0a655e');
+  bg.addColorStop(1, '#0d7a72');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
@@ -206,8 +206,8 @@ function paintPpobEmblem(canvas) {
   const H = canvas.height;
   const ctx = canvas.getContext('2d');
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#0a6a63');
-  bg.addColorStop(1, '#13a59e');
+  bg.addColorStop(0, '#08564f');
+  bg.addColorStop(1, '#0e837b');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
@@ -372,8 +372,8 @@ const SHEET_TONES = {
     streak: 0.13,
   },
   galvalum: {
-    pan: ['#b8bfc1', '#cdd3d5', '#dde2e4'],
-    rib: ['#aab1b4', '#e2e7e9', '#b4bbbe'],
+    pan: ['#a7aeb1', '#bec5c8', '#cfd5d7'],
+    rib: ['#99a1a4', '#d6dcde', '#a4acaf'],
     seam: 0.3,
     spangle: 0,
     streak: 0.08,
@@ -381,9 +381,11 @@ const SHEET_TONES = {
 };
 
 /** Warna dua pita cat dinding (hitam doff & hijau sage doff). */
+// Palet premium: coklat espresso pekat di bawah, hijau hutan dalam di atas.
+// Warna seng lama (hitam doff + sage) diganti supaya kios terlihat lebih mahal.
 export const WALL_PAINT = {
-  bottom: '#1c1d1b',
-  top: '#4a5f3c',
+  bottom: '#ddd2bd',
+  top: '#221b15',
 };
 
 function shadeHex(hex, k) {
@@ -1063,7 +1065,7 @@ export function createMaterials() {
   const woodNormal = repeatTexture(normalFromCanvas(woodCanvas, 0.75), { srgb: false });
   const woodRough = repeatTexture(roughnessFromCanvas(woodCanvas, 0.6, 0.3), { srgb: false });
 
-  const deckCanvas = woodAlbedo({ light: '#a5866b', dark: '#5f4a37', planks: 5 });
+  const deckCanvas = woodAlbedo({ light: '#8a7156', dark: '#453426', planks: 5 });
   const deckMap = repeatTexture(deckCanvas);
   const deckNormal = repeatTexture(normalFromCanvas(deckCanvas, 0.9), { srgb: false });
   const deckRough = repeatTexture(roughnessFromCanvas(deckCanvas, 0.72, 0.26), { srgb: false });
@@ -1120,9 +1122,11 @@ export function createMaterials() {
       repeatTexture(roughnessFromCanvas(canvas, rough, 0.3), { srgb: false }),
     );
   };
-  const sheetPpob = paintedWall('#12a29c', 0.58);
-  const sheetPpobWhite = paintedWall('#f8f7f2', 0.5);
-  const sheetPpobAccent = paintedWall('#ff9413', 0.42);
+  // sudut PPOB memakai warna dinding utama (espresso + krem + kuningan), supaya
+  // kios terbaca satu warna. Warna BSI tetap muncul di papan brand yang menyala.
+  const sheetPpob = paintedWall('#221b15', 0.56);
+  const sheetPpobWhite = paintedWall('#ddd2bd', 0.5);
+  const sheetPpobAccent = paintedWall('#c9a468', 0.44);
 
   // atap & kanopi: seng atap galvalum (silver terang, lebih mengkilap)
   const roofSheet = new THREE.MeshStandardMaterial({
@@ -1130,7 +1134,8 @@ export function createMaterials() {
     normalMap: sheetNormal,
     normalScale: new THREE.Vector2(0.55, 0.55),
     roughnessMap: repeatTexture(roughnessFromCanvas(galvalumCanvas, 0.42, 0.3), { srgb: false }),
-    color: 0xffffff,
+    // atap seng dibuat lebih gelap (grafit) supaya tidak menyilaukan dan terlihat rapi
+    color: 0x767c80,
     metalness: 0.62,
     roughness: 0.5,
     envMapIntensity: 1.05,
@@ -1173,14 +1178,14 @@ export function createMaterials() {
   });
 
   const plinth = new THREE.MeshStandardMaterial({
-    color: 0x6a6f73,
-    roughness: 0.86,
-    metalness: 0.06,
+    color: 0x565751,
+    roughness: 0.88,
+    metalness: 0.05,
   });
 
   const floor = new THREE.MeshStandardMaterial({
     map: woodMap,
-    color: 0xbf9a72,
+    color: 0xb08a61,
     normalMap: woodNormal,
     normalScale: new THREE.Vector2(0.5, 0.5),
     roughnessMap: woodRough,
@@ -1190,7 +1195,7 @@ export function createMaterials() {
 
   const deck = new THREE.MeshStandardMaterial({
     map: deckMap,
-    color: 0xd2c2b0,
+    color: 0xcbbeb0,
     normalMap: deckNormal,
     normalScale: new THREE.Vector2(0.7, 0.7),
     roughnessMap: deckRough,
@@ -1200,7 +1205,7 @@ export function createMaterials() {
 
   const counterTop = new THREE.MeshPhysicalMaterial({
     map: woodMap,
-    color: 0xa9855c,
+    color: 0x946f45,
     normalMap: woodNormal,
     normalScale: new THREE.Vector2(0.45, 0.45),
     roughness: 0.52,
@@ -1210,9 +1215,9 @@ export function createMaterials() {
   });
 
   const counterBody = new THREE.MeshStandardMaterial({
-    color: 0x2f2a26,
-    roughness: 0.68,
-    metalness: 0.18,
+    color: 0x221d18,
+    roughness: 0.66,
+    metalness: 0.2,
   });
 
   const machine = new THREE.MeshStandardMaterial({
@@ -1222,10 +1227,11 @@ export function createMaterials() {
     envMapIntensity: 1.3,
   });
 
+  // aksen kuningan: baki, gagang, dan detail kecil di bar
   const accent = new THREE.MeshStandardMaterial({
-    color: 0x8d2f24,
-    metalness: 0.55,
-    roughness: 0.42,
+    color: 0xb08a4e,
+    metalness: 0.72,
+    roughness: 0.32,
   });
 
   const cup = new THREE.MeshStandardMaterial({
@@ -1235,9 +1241,9 @@ export function createMaterials() {
   });
 
   const seat = new THREE.MeshStandardMaterial({
-    color: 0x5b4231,
-    roughness: 0.82,
-    metalness: 0.05,
+    color: 0x6b4229,
+    roughness: 0.8,
+    metalness: 0.06,
   });
 
   const grassMap = repeatTexture(grassAlbedo());
@@ -1277,11 +1283,11 @@ export function createMaterials() {
     flatShading: true,
   });
 
-  // aksen krem-mustard (garis dua warna dinding, gaya retro)
+  // garis kuningan tipis di antara dua pita dinding
   const trim = new THREE.MeshStandardMaterial({
-    color: 0xc79a4b,
-    roughness: 0.52,
-    metalness: 0.14,
+    color: 0xc9a468,
+    roughness: 0.34,
+    metalness: 0.55,
   });
 
   const signPlate = signCanvas();
