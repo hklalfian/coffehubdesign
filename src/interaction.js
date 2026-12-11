@@ -8,9 +8,9 @@ import { DEFAULT_LAYOUT } from './layout.js';
  * tidak perlu menyimpan variabel global untuk itu.
  */
 
-// v3: susunan meja dirapikan (dua blok lurus) di layout.js; snapshot v1/v2
+// v4: susunan hasil penataan pemakai dibekukan di layout.js; snapshot v1-v3
 // yang lama tidak dipakai lagi supaya susunan baru langsung terlihat.
-const POS_KEY = 'coffehub.posisi.v3';
+const POS_KEY = 'coffehub.posisi.v4';
 const CENTER = new THREE.Vector3(2.2, 0, -2.6);
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 

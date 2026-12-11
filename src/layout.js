@@ -10,11 +10,8 @@
  * - bushes: semak yang dibuat createLandscape (12 semak)
  * - pairs: PAIRS di seating.js (22 pair meja+kursi)
  *
- * Meja disusun dua blok lurus supaya rapi:
- * - halaman depan (sisi S6): 2 kolom × 3 baris = 6 set
- * - sisi belakang/kanan: 4 kolom × 4 baris = 16 set
- * Jarak antar kolom 2,5–3,3 m, antar baris 2,7 m; tidak ada yang bertumpuk
- * dan tidak ada yang masuk ke kontainer.
+ * Nilai di bawah ini disalin dari posisi terakhir hasil penataan manual.
+ * Jarak antar pair terdekat 2,2 m, jadi tidak ada meja yang bertumpuk.
  */
 export const DEFAULT_LAYOUT = {
   trees: [
@@ -54,29 +51,27 @@ export const DEFAULT_LAYOUT = {
     { x: 8.297, z: 5.887, r: 0 },
   ],
   pairs: [
-    // halaman depan (sisi S6): 2 kolom × 3 baris
-    { x: -7.4, z: -3.0, r: 0.06 },
-    { x: -4.9, z: -3.0, r: -0.05 },
-    { x: -7.4, z: -5.7, r: -0.03 },
-    { x: -4.9, z: -5.7, r: 0.07 },
-    { x: -7.4, z: -8.4, r: 0.04 },
-    { x: -4.9, z: -8.4, r: -0.06 },
-    // sisi belakang/kanan: 4 kolom × 4 baris
-    { x: 4.9, z: -1.7, r: 0.08 },
-    { x: 8.2, z: -1.7, r: -0.06 },
-    { x: 11.5, z: -1.7, r: 0.05 },
-    { x: 14.8, z: -1.7, r: -0.07 },
-    { x: 4.9, z: -4.4, r: -0.09 },
-    { x: 8.2, z: -4.4, r: 0.04 },
-    { x: 11.5, z: -4.4, r: -0.03 },
-    { x: 14.8, z: -4.4, r: 0.06 },
-    { x: 4.9, z: -7.1, r: 0.05 },
-    { x: 8.2, z: -7.1, r: -0.08 },
-    { x: 11.5, z: -7.1, r: 0.09 },
-    { x: 14.8, z: -7.1, r: -0.04 },
-    { x: 4.9, z: -9.8, r: -0.06 },
-    { x: 8.2, z: -9.8, r: 0.07 },
-    { x: 11.5, z: -9.8, r: -0.05 },
-    { x: 14.8, z: -9.8, r: 0.03 },
+    { x: -7.767, z: -1.681, r: 0.06 },
+    { x: -4.745, z: -1.788, r: -0.04 },
+    { x: -4.9, z: -4.2, r: 0.09 },
+    { x: -8.061, z: -4.108, r: -0.02 },
+    { x: 4.919, z: -1.773, r: 0.12 },
+    { x: 4.884, z: -4.713, r: -0.08 },
+    { x: 11.617, z: -1.665, r: 0.05 },
+    { x: 8.21, z: -1.874, r: -0.1 },
+    { x: 8.15, z: -4.623, r: 0.07 },
+    { x: 11.816, z: -4.722, r: -0.05 },
+    { x: -4.9, z: -6.9, r: 0.05 },
+    { x: -8.02, z: -6.727, r: -0.06 },
+    { x: -4.9, z: -9.6, r: 0.08 },
+    { x: -8.061, z: -9.385, r: -0.03 },
+    { x: 11.771, z: -9.729, r: 0.06 },
+    { x: 1.251, z: -9.487, r: -0.07 },
+    { x: 11.657, z: -7.304, r: 0.04 },
+    { x: 8.249, z: -7.255, r: -0.09 },
+    { x: 4.877, z: -7.323, r: 0.1 },
+    { x: -1.751, z: -9.684, r: -0.05 },
+    { x: 4.877, z: -9.676, r: 0.03 },
+    { x: 8.29, z: -9.753, r: 0.07 },
   ],
 };
