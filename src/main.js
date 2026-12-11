@@ -108,6 +108,15 @@ let model = null;
 let roofVisible = true;
 let paletteKey = 'krem';
 
+/** Buang label kode sisi (S1..S6) dari model 3D; daftar di panel tetap ada. */
+function removeSideLabels(root) {
+  const labels = [];
+  root.traverse((obj) => {
+    if (obj.name && obj.name.startsWith('side-')) labels.push(obj);
+  });
+  for (const label of labels) label.removeFromParent();
+}
+
 function disposeTree(root) {
   root.traverse((obj) => {
     if (obj.isMesh) obj.geometry.dispose();
@@ -120,6 +129,7 @@ function rebuild() {
     disposeTree(model);
   }
   model = buildModel(params, materials);
+  removeSideLabels(model);
   // panel surya masuk ke grup atap, jadi ikut tersembunyi saat atap disembunyikan
   addSolarPanels(model, materials);
   addLightningRod(model, materials);
