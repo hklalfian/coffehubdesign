@@ -14,7 +14,6 @@ import { createTour } from './tour.js';
 import { createHotspots } from './hotspots.js';
 import { readState, writeState } from './urlstate.js';
 import { createExporter, downloadDataUrl } from './export.js';
-import { createRecorder } from './record.js';
 import { fillSheet } from './sheet.js';
 
 /* --------------------------------------------------------------- parameter */
@@ -281,8 +280,6 @@ function setSideLabels(visible) {
   });
 }
 
-let recorder = null;
-
 const tour = createTour({
   camera,
   controls,
@@ -291,8 +288,6 @@ const tour = createTour({
     hotspots.setEnabled(!on);
     setSideLabels(!on);
     if (!on) {
-      // tur berhenti (selesai atau keluar): rekaman ikut ditutup
-      recorder?.stop();
       endPresentation();
       persist(400);
     }
@@ -436,47 +431,6 @@ document.getElementById('sheet-toggle').addEventListener('click', () => {
   else shot.addEventListener('load', () => window.print(), { once: true });
 });
 
-/* ---------------------------------------- rekam tur menjadi berkas video */
-
-const recordBtn = document.getElementById('record-toggle');
-const RECORD_LABEL = 'Rekam tur';
-
-const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-
-recorder = createRecorder({
-  canvas: renderer.domElement,
-  onTick: (seconds) => {
-    if (recorder.isRecording) recordBtn.textContent = `Berhenti · ${clock(seconds)}`;
-  },
-  onDone: ({ name }) => {
-    document.body.classList.remove('is-recording');
-    recordBtn.classList.remove('is-recording');
-    if (name) flashButton(recordBtn, 'Video tersimpan ✓', RECORD_LABEL);
-    else flashButton(recordBtn, 'Rekaman gagal', RECORD_LABEL);
-  },
-});
-
-if (!recorder.supported) {
-  recordBtn.disabled = true;
-  recordBtn.textContent = 'Rekam tidak didukung';
-  recordBtn.title = 'Peramban ini tidak bisa merekam kanvas. Coba Chrome atau Edge.';
-}
-
-recordBtn.addEventListener('click', () => {
-  // klik kedua: hentikan tur lebih awal, rekaman tetap disimpan
-  if (recorder.isRecording) {
-    tour.stop();
-    return;
-  }
-  tween = null;
-  hotspots.close();
-  if (!recorder.start()) return;
-  document.body.classList.add('is-recording');
-  recordBtn.classList.add('is-recording');
-  recordBtn.textContent = `Berhenti · ${clock(0)}`;
-  tour.start();
-});
-
 controls.addEventListener('end', () => persist());
 document.getElementById('panel-toggle').addEventListener('click', () => persist(150));
 
@@ -605,7 +559,6 @@ window.__kopi = {
   tour,
   hotspots,
   exporter,
-  recorder,
   rebuild,
   currentView: () => currentView,
 };

@@ -885,26 +885,6 @@ body.is-touring .hud-title {
   background: linear-gradient(180deg, #9fe3b4, #6fcf8e);
 }
 
-/* tombol kelima mengambil lebar penuh supaya tetap rapi dalam dua kolom */
-.panel-action:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-
-.panel-action.is-recording {
-  color: #fff;
-  border-color: transparent;
-  background: linear-gradient(180deg, #e0736a, #c8493f);
-}
-
-.panel-action:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-/* teks tur tidak ikut terekam, jadi disembunyikan selama merekam */
-body.is-recording .tour-caption {
-  display: none;
-}
 
 body.is-night .panel-action.is-primary {
   background: linear-gradient(180deg, #f0c78c, #dca45f);
