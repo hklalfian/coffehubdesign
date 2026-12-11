@@ -166,8 +166,7 @@ function computeView(name) {
   // Layar tegak: jarak "muat penuh" akan mundur sampai ke balik pepohonan, jadi
   // jarak dibatasi. Kios tampil lebih dekat dan lebih tinggi, bukan kecil di tengah.
   const portrait = isPortrait();
-  const portraitFit = camera.aspect > 0.62 ? 0.74 : 0.62;
-  const dist = portrait ? Math.min(Math.max(fit * portraitFit, 8), 12) : fit * (camera.aspect < 1.3 ? 1.04 : 0.85);
+  const dist = portrait ? Math.min(Math.max(fit * 0.72, 9), 15) : fit * (camera.aspect < 1.3 ? 1.04 : 0.85);
   const target = new THREE.Vector3(center.x, center.y * 0.86, center.z);
 
   if (name === 'top') {
