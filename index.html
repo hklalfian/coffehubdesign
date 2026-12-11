@@ -37,6 +37,8 @@
       <div class="panel-actions">
         <button class="panel-action" id="share-toggle" type="button">Bagikan tautan</button>
         <button class="panel-action is-primary" id="present-toggle" type="button">Mode presentasi</button>
+        <button class="panel-action" id="shot-toggle" type="button">Unduh gambar</button>
+        <button class="panel-action" id="sheet-toggle" type="button">Lembar PDF</button>
       </div>
 
       <div class="views">
@@ -92,6 +94,26 @@
     </div>
 
     <div class="grain" aria-hidden="true"></div>
+
+    <!-- Lembar spesifikasi: hanya terlihat saat mencetak / simpan PDF -->
+    <section class="sheet" id="sheet" aria-hidden="true">
+      <header class="sheet-head">
+        <p class="sheet-kicker">CoffeHub &middot; lembar spesifikasi</p>
+        <h1>CoffeHub &mdash; kios kopi kontainer</h1>
+        <p class="sheet-sub">Denah L &middot; 1 unit = 1 m &middot; dicetak dari preview 3D</p>
+      </header>
+      <img class="sheet-shot" id="sheet-shot" alt="Tampak 3D kios CoffeHub">
+      <dl class="sheet-facts" id="sheet-facts"></dl>
+      <h2>Kode sisi</h2>
+      <table class="sheet-table">
+        <thead>
+          <tr><th>Kode</th><th>Sisi</th><th>Panjang</th></tr>
+        </thead>
+        <tbody id="sheet-sides"></tbody>
+      </table>
+      <p class="sheet-note" id="sheet-note"></p>
+      <footer class="sheet-foot" id="sheet-foot"></footer>
+    </section>
 
     <script type="module" src="/src/main.js"></script>
   </body>

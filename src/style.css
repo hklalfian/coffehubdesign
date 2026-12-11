@@ -901,3 +901,146 @@ body.is-presenting .hud-title {
 body.is-presenting {
   cursor: none;
 }
+
+/* --------------------------------------- lembar spesifikasi (cetak/PDF) */
+
+/* Lembar hanya muncul saat mencetak; di layar tetap tersembunyi. */
+.sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+    color: #16191c;
+    cursor: auto;
+  }
+
+  #app,
+  .hud-title,
+  .hint,
+  .top-actions,
+  .panel,
+  .grain,
+  .hotspots,
+  .tour,
+  .info-card {
+    display: none !important;
+  }
+
+  .sheet {
+    display: block;
+    font-size: 10.5pt;
+    line-height: 1.45;
+  }
+
+  .sheet-kicker {
+    margin: 0 0 2mm;
+    font-size: 8pt;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #9a6b34;
+  }
+
+  .sheet-head h1 {
+    margin: 0 0 2mm;
+    font-size: 19pt;
+    letter-spacing: -0.01em;
+  }
+
+  .sheet-sub {
+    margin: 0 0 6mm;
+    font-size: 9.5pt;
+    color: #5b646b;
+  }
+
+  .sheet-shot {
+    display: block;
+    width: 100%;
+    max-height: 118mm;
+    margin: 0 0 6mm;
+    border-radius: 2mm;
+    object-fit: contain;
+    background: #f2f4f5;
+  }
+
+  .sheet-facts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2mm 10mm;
+    margin: 0 0 7mm;
+  }
+
+  .sheet-facts div {
+    display: flex;
+    justify-content: space-between;
+    gap: 4mm;
+    padding-bottom: 1.4mm;
+    border-bottom: 0.2mm solid #d9dee2;
+  }
+
+  .sheet-facts dt {
+    color: #5b646b;
+  }
+
+  .sheet-facts dd {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .sheet h2 {
+    margin: 0 0 2mm;
+    font-size: 11pt;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #9a6b34;
+  }
+
+  .sheet-table {
+    width: 100%;
+    margin-bottom: 5mm;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+  }
+
+  .sheet-table th,
+  .sheet-table td {
+    padding: 1.6mm 0;
+    text-align: left;
+    border-bottom: 0.2mm solid #e3e7ea;
+  }
+
+  .sheet-table th {
+    font-size: 8pt;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #9a6b34;
+  }
+
+  .sheet-table td:last-child,
+  .sheet-table th:last-child {
+    text-align: right;
+  }
+
+  .sheet-note {
+    margin: 0;
+    font-size: 9pt;
+    color: #5b646b;
+  }
+
+  .sheet-foot {
+    margin-top: 8mm;
+    padding-top: 3mm;
+    border-top: 0.3mm solid #d9dee2;
+    font-size: 8pt;
+    color: #7a8287;
+  }
+}

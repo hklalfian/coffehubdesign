@@ -13,6 +13,8 @@ import { createPlacement, createCameraRig } from './interaction.js';
 import { createTour } from './tour.js';
 import { createHotspots } from './hotspots.js';
 import { readState, writeState } from './urlstate.js';
+import { createExporter, downloadDataUrl } from './export.js';
+import { fillSheet } from './sheet.js';
 
 /* --------------------------------------------------------------- parameter */
 
@@ -391,6 +393,44 @@ shareBtn.addEventListener('click', () => {
   }
 });
 
+/* ------------------------------------ unduh gambar & lembar spesifikasi */
+
+const exporter = createExporter({ renderer, composer, camera });
+
+function flashButton(btn, label, restore) {
+  btn.textContent = label;
+  btn.classList.add('is-saved');
+  window.setTimeout(() => {
+    btn.textContent = restore;
+    btn.classList.remove('is-saved');
+  }, 1800);
+}
+
+// gambar 2560 px: cukup tajam untuk brosur dan media sosial
+document.getElementById('shot-toggle').addEventListener('click', (event) => {
+  const btn = event.currentTarget;
+  const { data } = exporter.capture({ width: 2560, type: 'image/png' });
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  downloadDataUrl(data, `coffehub-${env.mode}-${stamp}.png`);
+  flashButton(btn, 'Gambar tersimpan ✓', 'Unduh gambar');
+});
+
+// lembar spesifikasi: gambar + angka model, lalu dialog cetak (simpan PDF)
+document.getElementById('sheet-toggle').addEventListener('click', () => {
+  const { data } = exporter.capture({ width: 1600, type: 'image/jpeg', quality: 0.9 });
+  fillSheet({
+    image: data,
+    metrics: model.userData.metrics,
+    sides: model.userData.sides,
+    spec: document.getElementById('m-spec').textContent,
+    time: env.mode,
+    url: window.location.href,
+  });
+  const shot = document.getElementById('sheet-shot');
+  if (shot.complete) window.print();
+  else shot.addEventListener('load', () => window.print(), { once: true });
+});
+
 controls.addEventListener('end', () => persist());
 document.getElementById('panel-toggle').addEventListener('click', () => persist(150));
 
@@ -518,6 +558,7 @@ window.__kopi = {
   flyTo,
   tour,
   hotspots,
+  exporter,
   rebuild,
   currentView: () => currentView,
 };
