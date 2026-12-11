@@ -107,7 +107,7 @@ export function createUI({ onView, onRoofToggle, onTime, onLock, onSave, onPalet
     document.getElementById('m-area').textContent = `${num(m.area)} m²`;
     document.getElementById('m-vol').textContent = `${num(m.volume)} m³`;
     document.getElementById('m-spec').textContent =
-      `rangka holo ${m.frameMm}×${m.frameMm} · dinding cat doff · kasir · bar · dapur · PPOB berlogo BSI · atap galvalum`;
+      `rangka holo ${m.frameMm}×${m.frameMm} · dinding cat doff · kasir · bar · dapur · PPOB berlogo BSI · atap galvalum + panel surya`;
   }
 
   /** Daftar kode sisi (S1..S6) supaya mudah dipakai saat minta perubahan. */

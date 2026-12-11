@@ -701,6 +701,57 @@ function grassAlbedo() {
   return canvas;
 }
 
+/* ------------------------------------------------------------ panel surya */
+
+/** Sel surya: kisi sel biru gelap dengan garis busbar tipis dan bingkai silver. */
+function solarPanelCanvas() {
+  const W = 256;
+  const H = 512;
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#0a1420';
+  ctx.fillRect(0, 0, W, H);
+
+  const cols = 6;
+  const rows = 11;
+  const pad = 9;
+  const cw = (W - pad * 2) / cols;
+  const ch = (H - pad * 2) / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = pad + c * cw;
+      const y = pad + r * ch;
+      const g = ctx.createLinearGradient(x, y, x + cw, y + ch);
+      g.addColorStop(0, '#122741');
+      g.addColorStop(0.5, '#0b1a2e');
+      g.addColorStop(1, '#06101d');
+      ctx.fillStyle = g;
+      ctx.fillRect(x + 1.4, y + 1.4, cw - 2.8, ch - 2.8);
+
+      // busbar halus di tiap sel
+      ctx.fillStyle = 'rgba(168,192,212,0.16)';
+      ctx.fillRect(x + cw * 0.33, y + 2, 1, ch - 4);
+      ctx.fillRect(x + cw * 0.66, y + 2, 1, ch - 4);
+    }
+  }
+
+  // bingkai modul
+  ctx.strokeStyle = '#b6c1c8';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, W - 6, H - 6);
+
+  // kilau kaca miring
+  const sheen = ctx.createLinearGradient(0, 0, W, H);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.10)');
+  sheen.addColorStop(0.45, 'rgba(255,255,255,0.02)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.14)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, W, H);
+
+  return canvas;
+}
+
 /* ------------------------------------------------------- soffit & gravel */
 
 /** Langit-langit kayu di bawah kanopi: papan sempit hangat dengan celah gelap. */
@@ -1386,6 +1437,25 @@ export function createMaterials() {
     metalness: 0.05,
   });
 
+  // panel surya di atap: kaca sel biru gelap + rangka aluminium
+  const solarTex = new THREE.CanvasTexture(solarPanelCanvas());
+  solarTex.colorSpace = THREE.SRGBColorSpace;
+  solarTex.anisotropy = 8;
+  const solarPanel = new THREE.MeshPhysicalMaterial({
+    map: solarTex,
+    metalness: 0.12,
+    roughness: 0.42,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: 0.55,
+  });
+  const solarFrame = new THREE.MeshStandardMaterial({
+    color: 0x7d868c,
+    metalness: 0.8,
+    roughness: 0.44,
+    envMapIntensity: 0.9,
+  });
+
   const lampShade = new THREE.MeshStandardMaterial({
     color: 0x2b2b2a,
     metalness: 0.7,
@@ -1641,6 +1711,8 @@ export function createMaterials() {
     roadLine,
     streetLamp,
     menuBoard,
+    solarPanel,
+    solarFrame,
     sheetPpob,
     sheetPpobWhite,
     sheetPpobAccent,
