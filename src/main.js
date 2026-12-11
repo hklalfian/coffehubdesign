@@ -4,6 +4,7 @@ import './style.css';
 import { createEnvironment } from './environment.js';
 import { createMaterials, applyPalette } from './materials.js';
 import { addSolarPanels } from './solar.js';
+import { addLightningRod } from './lightning.js';
 import { buildModel } from './geometry.js';
 import { createUI } from './ui.js';
 import { createLandscape } from './landscape.js';
@@ -121,6 +122,7 @@ function rebuild() {
   model = buildModel(params, materials);
   // panel surya masuk ke grup atap, jadi ikut tersembunyi saat atap disembunyikan
   addSolarPanels(model, materials);
+  addLightningRod(model, materials);
   model.userData.roof.visible = roofVisible;
   scene.add(model);
   env.applyModel(model);

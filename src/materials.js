@@ -1449,6 +1449,14 @@ export function createMaterials() {
     clearcoatRoughness: 0.3,
     envMapIntensity: 0.55,
   });
+  // tembaga untuk ujung penangkal petir dan klem pentanahan
+  const copper = new THREE.MeshStandardMaterial({
+    color: 0xb87333,
+    metalness: 0.9,
+    roughness: 0.3,
+    envMapIntensity: 1.2,
+  });
+
   const solarFrame = new THREE.MeshStandardMaterial({
     color: 0x7d868c,
     metalness: 0.8,
@@ -1713,6 +1721,7 @@ export function createMaterials() {
     menuBoard,
     solarPanel,
     solarFrame,
+    copper,
     sheetPpob,
     sheetPpobWhite,
     sheetPpobAccent,
