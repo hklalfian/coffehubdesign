@@ -282,6 +282,52 @@ body.is-night .view-btn.is-active {
   grid-column: span 2;
 }
 
+/* ------------------------------------------------ pilihan palet warna kios */
+
+.palette-title {
+  margin: 14px 0 7px;
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(203, 216, 224, 0.58);
+}
+
+.palette-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.palette-btn {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: #d5dee4;
+  padding: 9px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.045);
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.palette-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.palette-btn.is-active {
+  color: #1a1207;
+  border-color: transparent;
+  font-weight: 600;
+  background: linear-gradient(180deg, #e6b978, var(--accent));
+}
+
+body.is-night .palette-btn.is-active {
+  background: linear-gradient(180deg, #f0c78c, #dca45f);
+}
+
 .roof-toggle {
   width: 100%;
   margin-top: 12px;

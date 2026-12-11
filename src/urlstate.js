@@ -8,6 +8,7 @@
 
 const VALID_TIMES = ['pagi', 'siang', 'senja', 'malam'];
 const VALID_VIEWS = ['perspective', 'front', 'side', 'back', 'top'];
+const VALID_PALETTES = ['krem', 'hutan', 'terakota'];
 
 export function readState() {
   const query = new URLSearchParams(window.location.search);
@@ -18,6 +19,9 @@ export function readState() {
 
   const view = query.get('view');
   if (VALID_VIEWS.includes(view)) state.view = view;
+
+  const palette = query.get('palette');
+  if (VALID_PALETTES.includes(palette)) state.palette = palette;
 
   if (query.get('panel') === '0') state.panelHidden = true;
   if (query.get('hotspots') === '0') state.hotspots = false;
@@ -40,6 +44,7 @@ export function stateToQuery(state) {
   if (state.time) query.set('time', state.time);
   if (state.view) query.set('view', state.view);
   if (state.cam) query.set('cam', state.cam);
+  if (state.palette) query.set('palette', state.palette);
   if (state.panelHidden) query.set('panel', '0');
   if (state.hotspots === false) query.set('hotspots', '0');
   if (state.autoplay) query.set('tour', '1');

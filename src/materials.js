@@ -154,28 +154,100 @@ function drawBsiLockup(ctx, dx, dy, dw, dh) {
   );
 }
 
-const PPOB_AMBER = '#e0a04b';
+/* ------------------------------------------------------------ palet warna */
+
+/**
+ * Varian palet kios. Hanya warna yang berubah, bentuk & tata letak tetap.
+ * Setiap palet punya warna PPOB sendiri yang berbeda dari dinding utama.
+ */
+export const PALETTES = {
+  krem: {
+    label: 'Krem',
+    wall: { bottom: '#ddd2bd', top: '#221b15' },
+    ppob: {
+      wall: '#0f4a44',
+      sign: ['#05413c', '#0a655e', '#0d7a72'],
+      emblem: ['#08564f', '#0e837b'],
+      amber: '#e0a04b',
+    },
+    trim: '#c9a468',
+    roof: '#767c80',
+    plinth: '#565751',
+    counterBody: '#221d18',
+    counterTop: '#946f45',
+    floor: '#b08a61',
+    deck: '#cbbeb0',
+    seat: '#6b4229',
+    accent: '#b08a4e',
+  },
+  hutan: {
+    label: 'Hijau',
+    wall: { bottom: '#cfc6ae', top: '#17332a' },
+    ppob: {
+      wall: '#122a48',
+      sign: ['#0a2440', '#153b63', '#1d4d7d'],
+      emblem: ['#0b2949', '#17456f'],
+      amber: '#d7b26a',
+    },
+    trim: '#b8945a',
+    roof: '#5f6b64',
+    plinth: '#4f544d',
+    counterBody: '#1b2620',
+    counterTop: '#8a6a44',
+    floor: '#a98c62',
+    deck: '#c3c0ac',
+    seat: '#5d4230',
+    accent: '#b8945a',
+  },
+  terakota: {
+    label: 'Terakota',
+    wall: { bottom: '#d9b79b', top: '#2a1a13' },
+    ppob: {
+      wall: '#123c3a',
+      sign: ['#0a3b34', '#0f5c52', '#137a6c'],
+      emblem: ['#0d4a41', '#14806f'],
+      amber: '#e2a45a',
+    },
+    trim: '#c08552',
+    roof: '#6e625a',
+    plinth: '#5a5149',
+    counterBody: '#261914',
+    counterTop: '#a0713f',
+    floor: '#b58a5d',
+    deck: '#d0bfa9',
+    seat: '#6f3d26',
+    accent: '#c08552',
+  },
+};
+
+export const PALETTE_LIST = Object.entries(PALETTES).map(([key, p]) => ({
+  key,
+  label: p.label,
+}));
+
+let activePalette = PALETTES.krem;
 
 /** Lightbox papan PPOB: tosca bergradasi, logo BSI putih, aksen oranye. */
 function paintPpobSign(canvas) {
   const W = canvas.width;
   const H = canvas.height;
   const ctx = canvas.getContext('2d');
+  const ppob = activePalette.ppob;
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#05413c');
-  bg.addColorStop(0.6, '#0a655e');
-  bg.addColorStop(1, '#0d7a72');
+  bg.addColorStop(0, ppob.sign[0]);
+  bg.addColorStop(0.6, ppob.sign[1]);
+  bg.addColorStop(1, ppob.sign[2]);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
   const sheen = ctx.createLinearGradient(0, 0, 0, H);
   sheen.addColorStop(0, 'rgba(255,255,255,0.18)');
   sheen.addColorStop(0.45, 'rgba(255,255,255,0.03)');
-  sheen.addColorStop(1, 'rgba(4,32,30,0.22)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.22)');
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = PPOB_AMBER;
+  ctx.fillStyle = ppob.amber;
   ctx.fillRect(0, 0, W, 14);
   ctx.fillStyle = '#fbf6ea';
   ctx.fillRect(0, H - 12, W, 12);
@@ -191,7 +263,7 @@ function paintPpobSign(canvas) {
   ctx.font = '900 116px "Arial Black", Impact, ui-sans-serif, Arial, sans-serif';
   ctx.fillText('PPOB', 404, 164);
 
-  ctx.fillStyle = PPOB_AMBER;
+  ctx.fillStyle = ppob.amber;
   ctx.font = '700 29px ui-sans-serif, system-ui, Arial, sans-serif';
   spacedText(ctx, 'BAYAR TAGIHAN', 404, 206, 4);
 
@@ -205,9 +277,10 @@ function paintPpobEmblem(canvas) {
   const W = canvas.width;
   const H = canvas.height;
   const ctx = canvas.getContext('2d');
+  const ppob = activePalette.ppob;
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#08564f');
-  bg.addColorStop(1, '#0e837b');
+  bg.addColorStop(0, ppob.emblem[0]);
+  bg.addColorStop(1, ppob.emblem[1]);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
@@ -217,7 +290,7 @@ function paintPpobEmblem(canvas) {
 
   drawBsiLockup(ctx, 66, 38, W - 132, H - 168);
 
-  ctx.fillStyle = PPOB_AMBER;
+  ctx.fillStyle = ppob.amber;
   ctx.fillRect(104, H - 100, W - 208, 6);
 
   ctx.fillStyle = '#ffffff';
@@ -244,7 +317,7 @@ function paintPpobSticker(canvas) {
   drawBsiLockup(ctx, 24, 34, W - 48, H - 68);
   ctx.restore();
 
-  ctx.fillStyle = PPOB_AMBER;
+  ctx.fillStyle = activePalette.ppob.amber;
   ctx.fillRect(W * 0.3, H - 26, W * 0.4, 6);
 }
 
@@ -267,6 +340,7 @@ function brandPlateMaterial(paint, w, h, emissive = 0) {
     paint(canvas);
     tex.needsUpdate = true;
   };
+  mat.userData.repaint = refresh;
   if (bsiImage.complete && bsiImage.naturalWidth) refresh();
   else bsiImage.addEventListener('load', refresh, { once: true });
   return mat;
@@ -380,13 +454,8 @@ const SHEET_TONES = {
   },
 };
 
-/** Warna dua pita cat dinding (hitam doff & hijau sage doff). */
-// Palet premium: coklat espresso pekat di bawah, hijau hutan dalam di atas.
-// Warna seng lama (hitam doff + sage) diganti supaya kios terlihat lebih mahal.
-export const WALL_PAINT = {
-  bottom: '#ddd2bd',
-  top: '#221b15',
-};
+/** Warna pita dinding mengikuti palet yang sedang aktif (lihat PALETTES). */
+const WALL_PAINT = () => activePalette.wall;
 
 function shadeHex(hex, k) {
   const c = parseInt(hex.slice(1), 16);
@@ -1052,8 +1121,9 @@ function repeatTexture(canvas, { srgb = true } = {}) {
 export function createMaterials() {
   const galvalumCanvas = corrugatedAlbedo('galvalum');
   const galvalumMap = repeatTexture(galvalumCanvas);
-  const paintBottomCanvas = corrugatedAlbedo(paintedTone(WALL_PAINT.bottom));
-  const paintTopCanvas = corrugatedAlbedo(paintedTone(WALL_PAINT.top));
+  const wall = WALL_PAINT();
+  const paintBottomCanvas = corrugatedAlbedo(paintedTone(wall.bottom));
+  const paintTopCanvas = corrugatedAlbedo(paintedTone(wall.top));
   const paintBottomMap = repeatTexture(paintBottomCanvas);
   const paintTopMap = repeatTexture(paintTopCanvas);
 
@@ -1124,9 +1194,9 @@ export function createMaterials() {
   };
   // sudut PPOB memakai warna dinding utama (espresso + krem + kuningan), supaya
   // kios terbaca satu warna. Warna BSI tetap muncul di papan brand yang menyala.
-  const sheetPpob = paintedWall('#221b15', 0.56);
-  const sheetPpobWhite = paintedWall('#ddd2bd', 0.5);
-  const sheetPpobAccent = paintedWall('#c9a468', 0.44);
+  const sheetPpob = paintedWall(activePalette.ppob.wall, 0.56);
+  const sheetPpobWhite = paintedWall(activePalette.wall.bottom, 0.5);
+  const sheetPpobAccent = paintedWall(activePalette.trim, 0.44);
 
   // atap & kanopi: seng atap galvalum (silver terang, lebih mengkilap)
   const roofSheet = new THREE.MeshStandardMaterial({
@@ -1135,7 +1205,7 @@ export function createMaterials() {
     normalScale: new THREE.Vector2(0.55, 0.55),
     roughnessMap: repeatTexture(roughnessFromCanvas(galvalumCanvas, 0.42, 0.3), { srgb: false }),
     // atap seng dibuat lebih gelap (grafit) supaya tidak menyilaukan dan terlihat rapi
-    color: 0x767c80,
+    color: new THREE.Color(activePalette.roof),
     metalness: 0.62,
     roughness: 0.5,
     envMapIntensity: 1.05,
@@ -1178,14 +1248,14 @@ export function createMaterials() {
   });
 
   const plinth = new THREE.MeshStandardMaterial({
-    color: 0x565751,
+    color: new THREE.Color(activePalette.plinth),
     roughness: 0.88,
     metalness: 0.05,
   });
 
   const floor = new THREE.MeshStandardMaterial({
     map: woodMap,
-    color: 0xb08a61,
+    color: new THREE.Color(activePalette.floor),
     normalMap: woodNormal,
     normalScale: new THREE.Vector2(0.5, 0.5),
     roughnessMap: woodRough,
@@ -1195,7 +1265,7 @@ export function createMaterials() {
 
   const deck = new THREE.MeshStandardMaterial({
     map: deckMap,
-    color: 0xcbbeb0,
+    color: new THREE.Color(activePalette.deck),
     normalMap: deckNormal,
     normalScale: new THREE.Vector2(0.7, 0.7),
     roughnessMap: deckRough,
@@ -1205,7 +1275,7 @@ export function createMaterials() {
 
   const counterTop = new THREE.MeshPhysicalMaterial({
     map: woodMap,
-    color: 0x946f45,
+    color: new THREE.Color(activePalette.counterTop),
     normalMap: woodNormal,
     normalScale: new THREE.Vector2(0.45, 0.45),
     roughness: 0.52,
@@ -1215,7 +1285,7 @@ export function createMaterials() {
   });
 
   const counterBody = new THREE.MeshStandardMaterial({
-    color: 0x221d18,
+    color: new THREE.Color(activePalette.counterBody),
     roughness: 0.66,
     metalness: 0.2,
   });
@@ -1229,7 +1299,7 @@ export function createMaterials() {
 
   // aksen kuningan: baki, gagang, dan detail kecil di bar
   const accent = new THREE.MeshStandardMaterial({
-    color: 0xb08a4e,
+    color: new THREE.Color(activePalette.accent),
     metalness: 0.72,
     roughness: 0.32,
   });
@@ -1241,7 +1311,7 @@ export function createMaterials() {
   });
 
   const seat = new THREE.MeshStandardMaterial({
-    color: 0x6b4229,
+    color: new THREE.Color(activePalette.seat),
     roughness: 0.8,
     metalness: 0.06,
   });
@@ -1285,7 +1355,7 @@ export function createMaterials() {
 
   // garis kuningan tipis di antara dua pita dinding
   const trim = new THREE.MeshStandardMaterial({
-    color: 0xc9a468,
+    color: new THREE.Color(activePalette.trim),
     roughness: 0.34,
     metalness: 0.55,
   });
@@ -1580,4 +1650,48 @@ export function createMaterials() {
     zonePlate: (text) => zonePlateMaterial(text),
     sideLabel: (code, sizeText) => sideLabelMaterial(code, sizeText),
   };
+}
+
+/* ------------------------------------------------------- ganti palet warna */
+
+/** Cat ulang seng bergelombang satu material tanpa membuat material baru. */
+function repaintSheet(mat, hex, rough) {
+  const canvas = corrugatedAlbedo(paintedTone(hex));
+  const map = repeatTexture(canvas);
+  const roughMap = repeatTexture(roughnessFromCanvas(canvas, rough, 0.3), { srgb: false });
+  mat.map?.dispose();
+  mat.roughnessMap?.dispose();
+  mat.map = map;
+  mat.roughnessMap = roughMap;
+  mat.needsUpdate = true;
+}
+
+/**
+ * Ganti palet pada material yang sudah ada. Geometri tidak disentuh, jadi
+ * model tidak dibangun ulang dan kamera tetap di tempatnya.
+ */
+export function applyPalette(mats, key) {
+  const p = PALETTES[key] ?? PALETTES.krem;
+  activePalette = p;
+
+  repaintSheet(mats.sheetBottom, p.wall.bottom, 0.6);
+  repaintSheet(mats.sheetTop, p.wall.top, 0.64);
+  repaintSheet(mats.sheetPpob, p.ppob.wall, 0.56);
+  repaintSheet(mats.sheetPpobWhite, p.wall.bottom, 0.5);
+  repaintSheet(mats.sheetPpobAccent, p.trim, 0.44);
+
+  mats.roofSheet.color.set(p.roof);
+  mats.trim.color.set(p.trim);
+  mats.plinth.color.set(p.plinth);
+  mats.floor.color.set(p.floor);
+  mats.deck.color.set(p.deck);
+  mats.counterTop.color.set(p.counterTop);
+  mats.counterBody.color.set(p.counterBody);
+  mats.seat.color.set(p.seat);
+  mats.accent.color.set(p.accent);
+
+  for (const plate of [mats.ppobSign, mats.ppobEmblem, mats.ppobSticker]) {
+    plate.userData.repaint?.();
+  }
+  return p;
 }

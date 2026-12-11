@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import './style.css';
 import { createEnvironment } from './environment.js';
-import { createMaterials } from './materials.js';
+import { createMaterials, applyPalette } from './materials.js';
 import { buildModel } from './geometry.js';
 import { createUI } from './ui.js';
 import { createLandscape } from './landscape.js';
@@ -104,6 +104,7 @@ const cameraRig = createCameraRig({
 
 let model = null;
 let roofVisible = true;
+let paletteKey = 'krem';
 
 function disposeTree(root) {
   root.traverse((obj) => {
@@ -272,6 +273,12 @@ const ui = createUI({
   // simpan tata letak sekarang juga (autosave tetap berjalan sebagai jaring
   // pengaman), lalu konfirmasi ditampilkan oleh tombolnya
   onSave: () => placement.save(),
+  // ganti palet warna: material diganti di tempat, geometri tetap sama
+  onPalette: (key) => {
+    paletteKey = key;
+    applyPalette(materials, key);
+    persist(150);
+  },
 });
 
 /** Ganti waktu tampilan (dipakai tombol waktu dan tur sinematik). */
@@ -354,6 +361,7 @@ function currentState() {
       .join(','),
     panelHidden: document.getElementById('panel').classList.contains('is-hidden'),
     hotspots: hotspotsOn,
+    palette: paletteKey,
   };
 }
 
@@ -457,6 +465,11 @@ ui.setReadout(model.userData.metrics);
 /* ------------------------------------------- keadaan awal dari tautan */
 
 const initial = readState();
+if (initial.palette) {
+  paletteKey = initial.palette;
+  applyPalette(materials, paletteKey);
+  ui.setPalette(paletteKey);
+}
 if (initial.time) setTimeOfDay(initial.time);
 if (initial.cam) {
   camera.position.fromArray(initial.cam.pos);
@@ -578,6 +591,13 @@ window.__kopi = {
   atmosphere,
   params,
   placement,
+  materials,
+  applyPalette: (key) => {
+    paletteKey = key;
+    applyPalette(materials, key);
+    ui.setPalette(key);
+  },
+  palette: () => paletteKey,
   get model() {
     return model;
   },

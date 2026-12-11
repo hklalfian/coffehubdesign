@@ -7,7 +7,7 @@ export function num(value, digits = 2) {
  * Ukuran kontainer sudah dipatok, jadi tidak ada slider ukuran di sini.
  * Modul ini hanya mengurus DOM & event; pembangunan model ada di geometry.js.
  */
-export function createUI({ onView, onRoofToggle, onTime, onLock, onSave }) {
+export function createUI({ onView, onRoofToggle, onTime, onLock, onSave, onPalette }) {
   const sidesEl = document.getElementById('sides');
 
   const viewButtons = Array.from(document.querySelectorAll('.view-btn'));
@@ -33,6 +33,15 @@ export function createUI({ onView, onRoofToggle, onTime, onLock, onSave }) {
     btn.addEventListener('click', () => {
       for (const other of timeButtons) other.classList.toggle('is-active', other === btn);
       if (onTime) onTime(btn.dataset.time);
+    });
+  }
+
+  // pilihan palet warna kios (PPOB tetap punya warna sendiri)
+  const paletteButtons = Array.from(document.querySelectorAll('.palette-btn'));
+  for (const btn of paletteButtons) {
+    btn.addEventListener('click', () => {
+      for (const other of paletteButtons) other.classList.toggle('is-active', other === btn);
+      if (onPalette) onPalette(btn.dataset.palette);
     });
   }
 
@@ -98,7 +107,7 @@ export function createUI({ onView, onRoofToggle, onTime, onLock, onSave }) {
     document.getElementById('m-area').textContent = `${num(m.area)} m²`;
     document.getElementById('m-vol').textContent = `${num(m.volume)} m³`;
     document.getElementById('m-spec').textContent =
-      `rangka holo ${m.frameMm}×${m.frameMm} · hitam doff / sage doff · kasir · bar · dapur · PPOB tosca-putih-oranye berlogo BSI · atap galvalum`;
+      `rangka holo ${m.frameMm}×${m.frameMm} · dinding cat doff · kasir · bar · dapur · PPOB berlogo BSI · atap galvalum`;
   }
 
   /** Daftar kode sisi (S1..S6) supaya mudah dipakai saat minta perubahan. */
@@ -137,8 +146,16 @@ export function createUI({ onView, onRoofToggle, onTime, onLock, onSave }) {
     syncPanel();
   }
 
+  /** Tandai palet aktif (dipakai saat palet datang dari tautan). */
+  function setPalette(key) {
+    for (const btn of paletteButtons) {
+      btn.classList.toggle('is-active', btn.dataset.palette === key);
+    }
+  }
+
   return {
     setReadout,
+    setPalette,
     setSides,
     setViewActive,
     setPanelHidden,
