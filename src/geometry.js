@@ -605,7 +605,7 @@ function buildFrontSign(parent, edge, h, t, mats) {
     width: signW,
     height: signH,
     depth: 0.07,
-    gap: 0.02,
+    gap: 0.09,
     faceMat: mats.signFace,
     frameMat: mats.signFrame,
   });

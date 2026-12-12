@@ -247,7 +247,7 @@ function buildShapes(loops) {
  * @param {THREE.Material} opt.faceMat  bahan muka huruf (menyala)
  * @param {THREE.Material} opt.frameMat bahan dinding/bingkai huruf
  */
-export function buildChannelSign({ width, height, depth = 0.07, gap = 0.02, faceMat, frameMat }) {
+export function buildChannelSign({ width, height, depth = 0.07, gap = 0.09, faceMat, frameMat }) {
   const group = new THREE.Group();
   group.name = 'front-sign';
 
@@ -290,7 +290,24 @@ export function buildChannelSign({ width, height, depth = 0.07, gap = 0.02, face
 
     const size = geo.boundingBox.getSize(new THREE.Vector3());
 
-    // dua set huruf kembar: satu menghadap depan, satu menghadap belakang
+    // inti huruf gelap setebal celah: menyatukan dua set huruf dan menutup
+    // pandangan ke set belakang, jadi tidak ada huruf yang saling menimpa
+    const coreGeo = new THREE.ExtrudeGeometry(shapes, {
+      depth: gap / s,
+      bevelEnabled: false,
+      steps: 1,
+      curveSegments: 1,
+    });
+    coreGeo.scale(s, s, s);
+    coreGeo.computeBoundingBox();
+    const cb = coreGeo.boundingBox;
+    coreGeo.translate(-(cb.min.x + cb.max.x) / 2, -cb.min.y, -(cb.min.z + cb.max.z) / 2);
+    const core = new THREE.Mesh(coreGeo, frameMat);
+    core.castShadow = true;
+    core.receiveShadow = true;
+    group.add(core);
+
+    // dua set huruf kembar: satu di muka depan, satu di muka belakang
     const front = new THREE.Mesh(geo, [faceMat, frameMat]);
     front.position.z = gap / 2;
     front.castShadow = true;
