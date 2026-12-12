@@ -836,9 +836,18 @@ function buildInterior(parent, p, mats, t) {
   // --- peralatan bar (mesin espresso, grinder, cangkir, sirup)
   buildBarEquipment(parent, mats, 0.25, bar6Z0, y0 + bar6BodyH + 0.05);
 
-  // --- lampu gantung hangat: satu di area bar, satu di dapur (ujung kiri)
-  addPendant(parent, mats, c / 2, -(d - t - 0.42), p.height, 1.58);
-  addPendant(parent, mats, t + 0.32, bar6Zc, p.height, 1.5);
+  // --- pencahayaan dari dinding samping: kanal LED di dinding S4 (sepanjang
+  // area bar) dan di dinding dapur (ujung belakang). Tidak ada lagi lampu
+  // gantung bercorong di plafon.
+  addSideLight(parent, mats, { x: c - t - 0.03, y: 1.44, z: bar6Zc, len: 1.4 });
+  addSideLight(parent, mats, {
+    x: c / 2,
+    y: 1.46,
+    z: -(d - t - 0.03),
+    len: 0.9,
+    axis: 'x',
+    dir: 1,
+  });
 }
 
 /**
@@ -1398,22 +1407,30 @@ function buildPpobBranding(parent, mats, p, s1, s2, s1Win, win) {
   addPlate(parent, mats.ppobSticker, stW, stH, sticker.x, stV, sticker.z, sticker.rotY);
 }
 
-function addPendant(parent, mats, x, z, h, y) {
-  const shadeTop = y + 0.12;
-  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, Math.max(0.05, h - ROOF_THICKNESS - shadeTop), 6), mats.holo);
-  cord.position.set(x, (h - ROOF_THICKNESS + shadeTop) / 2, z);
-  parent.add(cord);
-
-  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.17, 0.13, 20, 1, true), mats.lampShade);
-  shade.position.set(x, y, z);
-  parent.add(shade);
-
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), mats.bulb);
-  bulb.position.set(x, y - 0.045, z);
-  parent.add(bulb);
-
-  const light = new THREE.PointLight(0xffc086, 5.5, 3.4, 2);
-  light.position.set(x, y - 0.06, z);
+/**
+ * Lampu dinding: kanal LED tipis yang menempel di dinding, cahayanya datang
+ * dari samping dinding itu (bukan dari lampu yang menggantung di plafon).
+ * `axis` = arah memanjang kanal; `dir` = arah sinar keluar dari dinding pada
+ * sumbu tegak lurusnya.
+ */
+function addSideLight(parent, mats, { x, y, z, len, axis = 'z', dir = -1, power = 0.9 }) {
+  const alongZ = axis === 'z';
+  // kanal aluminium menempel dinding
+  addBox(parent, mats.holo, alongZ ? 0.045 : len, 0.05, alongZ ? len : 0.045, x, y, z);
+  // pita LED terang di bibir bawah kanal
+  addBox(
+    parent,
+    mats.bulb,
+    alongZ ? 0.016 : len - 0.06,
+    0.016,
+    alongZ ? len - 0.06 : 0.016,
+    x + (alongZ ? dir * 0.026 : 0),
+    y - 0.026,
+    z + (alongZ ? 0 : dir * 0.026),
+  );
+  // titik cahaya digeser keluar dinding supaya ruangan terang dari samping
+  const light = new THREE.PointLight(0xffc98f, power, 3.0, 2);
+  light.position.set(x + (alongZ ? dir * 0.9 : 0), y - 0.2, z + (alongZ ? 0 : dir * 0.9));
   parent.add(light);
 }
 
