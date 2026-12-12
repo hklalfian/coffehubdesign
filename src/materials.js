@@ -1073,6 +1073,49 @@ function signCanvas() {
   return canvas;
 }
 
+/* --------------------------------------------------------------- hologram */
+
+/**
+ * Peta pendar hologram: garis pindai tipis mendatar di atas dasar putih.
+ * Dipakai sebagai emissiveMap muka huruf, lalu digeser pelan tiap frame
+ * (lihat main.js) supaya terlihat seperti pindai hologram.
+ */
+function holoScanCanvas() {
+  const S = 256;
+  const canvas = createCanvas(S);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, S, S);
+
+  const step = 8;
+  for (let y = 0; y < S; y += step) {
+    const g = ctx.createLinearGradient(0, y, 0, y + step);
+    g.addColorStop(0, 'rgba(52,52,52,0.9)');
+    g.addColorStop(0.4, 'rgba(255,255,255,1)');
+    g.addColorStop(1, 'rgba(160,160,160,0.95)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y, S, step);
+  }
+
+  return canvas;
+}
+
+/** Halo lembut (elips putih pudar) di belakang huruf: pendar khas hologram. */
+function holoHaloCanvas() {
+  const S = 256;
+  const canvas = createCanvas(S);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, S, S);
+  const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.42, 'rgba(255,255,255,0.34)');
+  g.addColorStop(0.75, 'rgba(255,255,255,0.09)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  return canvas;
+}
+
 /* -------------------------------------------------------------- kode sisi */
 
 const sideLabelCache = new Map();
@@ -1437,13 +1480,36 @@ export function createMaterials() {
     metalness: 0.05,
   });
 
-  // papan nama 3D: muka huruf yang menyala + dinding huruf gelap (bingkai)
+  // papan nama 3D: muka huruf yang menyala + dinding huruf gelap (bingkai).
+  // Saat malam muka huruf menyala seperti hologram: pendar sian dingin dengan
+  // garis pindai tipis yang bergerak pelan (digeser di main.js).
+  const holoTex = new THREE.CanvasTexture(holoScanCanvas());
+  holoTex.wrapS = THREE.RepeatWrapping;
+  holoTex.wrapT = THREE.RepeatWrapping;
+  // UV huruf masih dalam satuan piksel mask (960 px ≈ 2 m), jadi repeat kecil
+  // supaya jarak garis pindai ±1,5 cm
+  holoTex.repeat.set(0.0045, 0.0045);
+  holoTex.anisotropy = 8;
   const signFace = new THREE.MeshStandardMaterial({
     color: 0xf7f2e8,
     emissive: 0xffffff,
+    emissiveMap: holoTex,
     emissiveIntensity: 0.06,
-    roughness: 0.4,
-    metalness: 0.05,
+    roughness: 0.32,
+    metalness: 0.08,
+    envMapIntensity: 0.7,
+  });
+  // halo aditif di belakang huruf: pendar lembut di sekeliling tulisan
+  const haloTex = new THREE.CanvasTexture(holoHaloCanvas());
+  haloTex.colorSpace = THREE.SRGBColorSpace;
+  const signHalo = new THREE.MeshBasicMaterial({
+    map: haloTex,
+    color: 0x9fe3ff,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
   });
   const signFrame = new THREE.MeshStandardMaterial({
     color: 0x15171b,
@@ -1753,6 +1819,7 @@ export function createMaterials() {
     signFace,
     signFrame,
     signBack,
+    signHalo,
     screen,
     board,
     asphalt,

@@ -607,6 +607,7 @@ function buildFrontSign(parent, edge, h, t, mats) {
     faceMat: mats.signFace,
     frameMat: mats.signFrame,
     backMat: mats.signBack,
+    haloMat: mats.signHalo,
   });
   sign.position.set(face.x, y0, face.z);
   sign.rotation.y = face.rotY;
@@ -637,6 +638,7 @@ function buildEntranceSign(parent, edge, h, t, mats, u) {
     faceMat: mats.signFace,
     frameMat: mats.signFrame,
     backMat: mats.signBack,
+    haloMat: mats.signHalo,
   });
   sign.name = 'entrance-sign';
   sign.position.set(p.x, y0, p.z);

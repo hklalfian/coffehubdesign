@@ -588,6 +588,21 @@ function animate(now) {
   gradePass.uniforms.uTime.value = now * 0.001;
   gradePass.uniforms.uNight.value = env.night;
 
+  // efek hologram papan nama: garis pindai bergerak pelan + pendar berdenyut
+  if (materials.signFace) {
+    const t = now * 0.001;
+    const shimmer = 0.94 + 0.05 * Math.sin(t * 5.1) + 0.03 * Math.sin(t * 13.3);
+    materials.signFace.emissiveIntensity =
+      (materials.signFace.userData.baseEmissive || 0.1) * shimmer;
+    if (materials.signFace.emissiveMap) {
+      materials.signFace.emissiveMap.offset.y = (t * 0.05) % 1;
+    }
+    if (materials.signHalo) {
+      materials.signHalo.opacity =
+        (materials.signHalo.userData.baseOpacity || 0) * shimmer;
+    }
+  }
+
   if ((shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
   composer.render();
 }

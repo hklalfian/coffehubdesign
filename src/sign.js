@@ -246,7 +246,7 @@ function buildShapes(loops) {
  * @param {THREE.Material} opt.frameMat bahan dinding/bingkai huruf
  * @param {THREE.Material} [opt.backMat] bahan punggung (default: frameMat)
  */
-export function buildChannelSign({ width, height, depth = 0.07, faceMat, frameMat, backMat }) {
+export function buildChannelSign({ width, height, depth = 0.07, faceMat, frameMat, backMat, haloMat }) {
   const group = new THREE.Group();
   group.name = 'front-sign';
 
@@ -310,6 +310,18 @@ export function buildChannelSign({ width, height, depth = 0.07, faceMat, frameMa
     back.position.z = -size.z / 2 - 0.006;
     back.castShadow = true;
     group.add(back);
+
+    // halo hologram: bidang pendar lembut tepat di belakang huruf, di depan
+    // pelat punggung, jadi cahayanya menyebar di sekeliling tulisan
+    if (haloMat) {
+      const halo = new THREE.Mesh(
+        new THREE.PlaneGeometry(size.x * 1.18, size.y * 1.9),
+        haloMat,
+      );
+      halo.name = 'sign-halo';
+      halo.position.set(0, size.y / 2, -size.z / 2 - 0.002);
+      group.add(halo);
+    }
   };
 
   build();

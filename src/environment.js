@@ -9,6 +9,10 @@ import * as THREE from 'three';
 
 const SUN_TARGET = new THREE.Vector3(1.5, 0, -2.6);
 
+/* Warna pendar hologram papan nama saat malam. */
+const HOLO_LIGHT = new THREE.Color(0x3fc4ff);
+const HOLO_BASE = new THREE.Color(0x0d1a20);
+
 /** Arah matahari/bulan per waktu (dari kios ke langit). */
 const CELESTIAL_DIRS = {
   pagi: [0.82, 0.26, 0.42],
@@ -481,12 +485,20 @@ export function createEnvironment(renderer, scene, materials) {
       materials.sign.emissive.copy(s.signColor);
       materials.sign.color.copy(s.signBase);
     }
-    // papan nama 3D: muka huruf menyala mengikuti waktu, bingkai tetap gelap
+    // papan nama 3D: muka huruf menyala mengikuti waktu, bingkai tetap gelap.
+    // Saat malam pendarnya bergeser ke sian dingin seperti hologram; nilai
+    // dasarnya disimpan supaya bisa dikedipkan halus di main.js.
     if (materials.signFace) {
-      // muka huruf sedikit menyala sejak siang, makin terang saat malam
-      materials.signFace.emissiveIntensity = 0.1 + s.sign * 0.45;
-      materials.signFace.emissive.copy(s.signColor);
-      materials.signFace.color.copy(s.signBase);
+      const face = materials.signFace;
+      face.emissive.copy(s.signColor).lerp(HOLO_LIGHT, s.night);
+      face.color.copy(s.signBase).lerp(HOLO_BASE, s.night);
+      face.userData.baseEmissive = 0.1 + s.sign * 0.26;
+      face.emissiveIntensity = face.userData.baseEmissive;
+    }
+    if (materials.signHalo) {
+      materials.signHalo.color.copy(HOLO_LIGHT);
+      materials.signHalo.userData.baseOpacity = 0.02 + s.night * 0.17;
+      materials.signHalo.opacity = materials.signHalo.userData.baseOpacity;
     }
   }
 
