@@ -590,14 +590,13 @@ function buildAwning(parent, edge, h, t, f, mats) {
 /**
  * Wordmark di fasad depan (S6): huruf timbul 3D (channel letter) berdiri di
  * atas bibir atap. Bentuk huruf diambil dari berkas logo, jadi fontnya tidak
- * berubah. Muka huruf menyala, dinding huruf gelap sebagai bingkai. Dua set
- * huruf dipasang punggung-punggung supaya terbaca benar dari depan dan
- * belakang.
+ * berubah. Muka huruf menyala, dinding huruf gelap sebagai bingkai. Satu
+ * papan hanya punya satu muka, jadi tidak ada huruf kembar di punggungnya.
  */
 function buildFrontSign(parent, edge, h, t, mats) {
   const { w: signW, h: signH } = frontSignSize(edge.len);
   const y0 = h + 0.1; // pangkal huruf, sedikit di atas garis atap
-  const out = t / 2 + 0.06;
+  const out = t / 2 + 0.05;
   const mid = edge.len / 2;
 
   const face = placeOnEdge(edge, mid, out);
@@ -605,9 +604,9 @@ function buildFrontSign(parent, edge, h, t, mats) {
     width: signW,
     height: signH,
     depth: 0.07,
-    gap: 0.09,
     faceMat: mats.signFace,
     frameMat: mats.signFrame,
+    backMat: mats.signBack,
   });
   sign.position.set(face.x, y0, face.z);
   sign.rotation.y = face.rotY;
@@ -628,16 +627,16 @@ function buildEntranceSign(parent, edge, h, t, mats, u) {
   const w = Math.min(1.7, edge.len * 0.42);
   const hh = w / 3.44; // rasio wordmark
   const y0 = h + 0.08;
-  const out = t / 2 + 0.06;
+  const out = t / 2 + 0.05;
   const p = placeOnEdge(edge, u, out);
 
   const sign = buildChannelSign({
     width: w,
     height: hh,
     depth: 0.06,
-    gap: 0.07,
     faceMat: mats.signFace,
     frameMat: mats.signFrame,
+    backMat: mats.signBack,
   });
   sign.name = 'entrance-sign';
   sign.position.set(p.x, y0, p.z);

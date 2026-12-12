@@ -10,9 +10,8 @@ import logoUrl from './assets/coffeehub-logo.webp';
  * diekstrusi jadi huruf timbul. Jadi bentuk hurufnya sama persis dengan logo.
  *
  * Tiap huruf punya dua bahan: muka huruf yang menyala (emissive) dan dinding
- * samping gelap sebagai bingkai. Dua set huruf dipasang punggung-punggung,
- * satu menghadap depan dan satu menghadap belakang, jadi tulisan terbaca
- * benar dari kedua sisi (tidak terbalik).
+ * samping gelap sebagai bingkai. Tiap papan hanya satu sisi; punggungnya
+ * ditutup pelat gelap tipis supaya tidak terlihat huruf terbalik dari belakang.
  */
 
 const TRACE_W = 960;
@@ -243,11 +242,11 @@ function buildShapes(loops) {
  * @param {number} opt.width  lebar kotak papan (m)
  * @param {number} opt.height tinggi kotak papan (m)
  * @param {number} opt.depth  tebal tiap huruf (m)
- * @param {number} opt.gap    celah antara dua set huruf (m)
  * @param {THREE.Material} opt.faceMat  bahan muka huruf (menyala)
  * @param {THREE.Material} opt.frameMat bahan dinding/bingkai huruf
+ * @param {THREE.Material} [opt.backMat] bahan punggung (default: frameMat)
  */
-export function buildChannelSign({ width, height, depth = 0.07, gap = 0.09, faceMat, frameMat }) {
+export function buildChannelSign({ width, height, depth = 0.07, faceMat, frameMat, backMat }) {
   const group = new THREE.Group();
   group.name = 'front-sign';
 
@@ -290,43 +289,27 @@ export function buildChannelSign({ width, height, depth = 0.07, gap = 0.09, face
 
     const size = geo.boundingBox.getSize(new THREE.Vector3());
 
-    // inti huruf gelap setebal celah: menyatukan dua set huruf dan menutup
-    // pandangan ke set belakang, jadi tidak ada huruf yang saling menimpa
-    const coreGeo = new THREE.ExtrudeGeometry(shapes, {
-      depth: gap / s,
+    // satu set huruf saja: muka menyala menghadap luar
+    const face = new THREE.Mesh(geo, [faceMat, frameMat]);
+    face.castShadow = true;
+    group.add(face);
+
+    // pelat gelap tipis di punggung huruf: dari belakang tidak terlihat
+    // huruf terbalik, hanya siluet gelap
+    const backGeo = new THREE.ExtrudeGeometry(shapes, {
+      depth: 0.012 / s,
       bevelEnabled: false,
       steps: 1,
       curveSegments: 1,
     });
-    coreGeo.scale(s, s, s);
-    coreGeo.computeBoundingBox();
-    const cb = coreGeo.boundingBox;
-    coreGeo.translate(-(cb.min.x + cb.max.x) / 2, -cb.min.y, -(cb.min.z + cb.max.z) / 2);
-    const core = new THREE.Mesh(coreGeo, frameMat);
-    core.castShadow = true;
-    core.receiveShadow = true;
-    group.add(core);
-
-    // dua set huruf kembar: satu di muka depan, satu di muka belakang
-    const front = new THREE.Mesh(geo, [faceMat, frameMat]);
-    front.position.z = gap / 2;
-    front.castShadow = true;
-    group.add(front);
-
-    const back = new THREE.Mesh(geo, [faceMat, frameMat]);
-    back.position.z = -gap / 2;
-    back.rotation.y = Math.PI;
+    backGeo.scale(s, s, s);
+    backGeo.computeBoundingBox();
+    const bg = backGeo.boundingBox;
+    backGeo.translate(-(bg.min.x + bg.max.x) / 2, -bg.min.y, -(bg.min.z + bg.max.z) / 2);
+    const back = new THREE.Mesh(backGeo, backMat || frameMat);
+    back.position.z = -size.z / 2 - 0.006;
     back.castShadow = true;
     group.add(back);
-
-    // batang penghubung tipis di dasar huruf supaya kedua set menyatu
-    const bar = new THREE.Mesh(
-      new THREE.BoxGeometry(size.x * 0.62, 0.026, gap + 0.02),
-      frameMat,
-    );
-    bar.position.set(0, 0.013, 0);
-    bar.castShadow = true;
-    group.add(bar);
   };
 
   build();

@@ -1450,6 +1450,13 @@ export function createMaterials() {
     roughness: 0.42,
     metalness: 0.55,
   });
+  // punggung papan: hitam doff, tanpa pantulan langit, jadi dari belakang
+  // hanya terlihat siluet gelap (bukan huruf yang terbaca terbalik)
+  const signBack = new THREE.MeshStandardMaterial({
+    color: 0x08090b,
+    roughness: 0.96,
+    metalness: 0.05,
+  });
 
   // panel surya di atap: kaca sel biru gelap + rangka aluminium
   const solarTex = new THREE.CanvasTexture(solarPanelCanvas());
@@ -1745,6 +1752,7 @@ export function createMaterials() {
     chrome,
     signFace,
     signFrame,
+    signBack,
     screen,
     board,
     asphalt,
