@@ -436,18 +436,18 @@ function makeChairParts() {
 
 /**
  * Meja lipat persegi panjang: papan aluminium hitam berjajar di atas rangka
- * hitam tipis dengan rel tepi abu-abu. Panjang 1,10 m, lebar 0,60 m, tinggi 0,70 m.
+ * hitam tipis dengan rel tepi abu-abu. Panjang 1,06 m, lebar 0,51 m, tinggi 0,50 m.
  */
 function makeTableGeoms() {
   const slats = [];
   const frame = [];
   const silver = [];
-  const topY = 0.7;
-  const halfL = 0.55; // arah z (panjang)
-  const halfW = 0.3; // arah x (lebar)
+  const topY = 0.489; // papan 0,018 tebal: permukaan meja tepat 0,50 m
+  const halfL = 0.53; // arah z (panjang)
+  const halfW = 0.255; // arah x (lebar)
 
   // papan aluminium: strip memanjang, celah tipis antar papan
-  const slatCount = 12;
+  const slatCount = 10;
   const slatW = 0.045;
   const pitch = 0.05;
   for (let i = 0; i < slatCount; i++) {
@@ -455,11 +455,13 @@ function makeTableGeoms() {
     // tepi papan dibulatkan halus supaya menangkap kilau seperti aluminium asli
     box(slats, slatW, 0.018, halfL * 2, x, topY, 0, 0, 0, 0, 0.0035);
   }
-  // rel tepi abu-abu di sisi panjang & ujung pendek
+  // rel tepi abu-abu di sisi panjang & ujung pendek; sisi luar rel tepat
+  // 0,51 x 1,06 m
   for (const s of [-1, 1]) {
-    box(silver, 0.018, 0.022, halfL * 2 + 0.02, s * (halfW + 0.006), topY, 0);
-    box(silver, halfW * 2 + 0.04, 0.022, 0.028, 0, topY, s * halfL);
+    box(silver, 0.018, 0.022, halfL * 2 - 0.028, s * (halfW - 0.009), topY, 0);
+    box(silver, halfW * 2 - 0.018, 0.022, 0.028, 0, topY, s * (halfL - 0.014));
   }
+
 
   // rangka bawah meja
   const tube = (list, ax, ay, az, bx, by, bz, r, rEnd = r) => {
@@ -476,18 +478,18 @@ function makeTableGeoms() {
   };
 
   for (const s of [-1, 1]) {
-    tube(frame, s * 0.24, topY - 0.02, -halfL + 0.02, s * 0.24, topY - 0.02, halfL - 0.02, 0.014);
+    tube(frame, s * 0.21, topY - 0.02, -halfL + 0.02, s * 0.21, topY - 0.02, halfL - 0.02, 0.014);
   }
   // kaki menyilang (X) di tiap ujung meja
   for (const s of [-1, 1]) {
     const z = s * (halfL - 0.04);
-    tube(frame, -0.26, topY - 0.02, z, 0.34, 0.02, z, 0.018, 0.013);
-    tube(frame, 0.26, topY - 0.02, z, -0.34, 0.02, z, 0.018, 0.013);
+    tube(frame, -0.22, topY - 0.02, z, 0.25, 0.02, z, 0.018, 0.013);
+    tube(frame, 0.22, topY - 0.02, z, -0.25, 0.02, z, 0.018, 0.013);
   }
   // baut rangka di keempat sudut meja
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      box(frame, 0.026, 0.026, 0.014, sx * 0.245, topY - 0.038, sz * (halfL - 0.03));
+      box(frame, 0.026, 0.026, 0.014, sx * 0.21, topY - 0.038, sz * (halfL - 0.03));
     }
   }
 
