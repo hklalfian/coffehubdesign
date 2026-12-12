@@ -620,6 +620,37 @@ function buildFrontSign(parent, edge, h, t, mats) {
   }
 }
 
+/**
+ * Papan nama kedua di atas pintu masuk (S4), menghadap ke sisi seberang
+ * fasad depan. Bentuknya sama: huruf timbul 3D dengan muka menyala.
+ */
+function buildEntranceSign(parent, edge, h, t, mats, u) {
+  const w = Math.min(1.7, edge.len * 0.42);
+  const hh = w / 3.44; // rasio wordmark
+  const y0 = h + 0.08;
+  const out = t / 2 + 0.06;
+  const p = placeOnEdge(edge, u, out);
+
+  const sign = buildChannelSign({
+    width: w,
+    height: hh,
+    depth: 0.06,
+    gap: 0.07,
+    faceMat: mats.signFace,
+    frameMat: mats.signFrame,
+  });
+  sign.name = 'entrance-sign';
+  sign.position.set(p.x, y0, p.z);
+  sign.rotation.y = p.rotY;
+  parent.add(sign);
+
+  // dua kaki tipis dari bibir atap ke dasar huruf
+  for (const du of [-w * 0.3, w * 0.3]) {
+    const q = placeOnEdge(edge, u + du, out - 0.03);
+    addBox(parent, mats.holo, 0.03, y0 - h, 0.03, q.x, (h + y0) / 2, q.z, q.rotY);
+  }
+}
+
 /* ------------------------------------------------------------ kode sisi */
 
 /** Sisi fasad depan (sisi panjang 5,5 m): bukaan bar + kanopi + papan nama. */
@@ -792,6 +823,8 @@ export function buildModel(rawParams, mats) {
   // --- deck pintu (S4), lalu papan nama di fasad depan (S6)
   buildEntrance(group, p, mats, { doorU0, doorU1, doorW, h, t });
   buildFrontSign(group, edges[FRONT_EDGE], h, t, mats);
+  // papan nama kembar di atas pintu masuk, berseberangan dengan fasad depan
+  buildEntranceSign(group, edges[3], h, t, mats, (doorU0 + doorU1) / 2);
   buildFrontYard(group, edges[FRONT_EDGE], h, mats);
 
   // --- wastafel luar di ujung belakang (S5, sisi dapur)
