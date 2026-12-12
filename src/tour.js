@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 
 /**
- * Tur sinematik: kamera berjalan sendiri melewati enam sudut pandang, sambil
- * waktu (pagi → siang → senja → malam) ikut berganti. Tiap tembakan bergerak
- * dengan easing lalu melayang pelan (drift) supaya tidak terasa kaku.
- * Desain model tidak diubah: modul ini hanya mengatur kamera dan UI tur.
+ * Tur sinematik: kamera berjalan sendiri melewati sebelas sudut pandang, sambil
+ * waktu (pagi → siang → senja → malam) ikut berganti. Variasinya sengaja
+ * dibuat lebar: luar kios, detail fasad dengan lensa panjang, interior,
+ * atap dengan panel surya, sampai malam dari trotoar.
+ *
+ * Tiap tembakan bergerak dengan easing lalu melayang pelan (drift) dan bisa
+ * naik sedikit (`rise`) supaya tidak terasa sama semua. Desain model tidak
+ * diubah: modul ini hanya mengatur kamera dan UI tur.
  */
 
 const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
@@ -13,14 +17,39 @@ const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 // mengelilingi bangunan, bukan menembus dinding atau counter.
 const SHOTS = [
   {
+    // pembuka: kios utuh dari seberang trotoar, jalan dan pepohonan ikut masuk
+    pos: [4.6, 2.4, 8.8],
+    target: [1.5, 1.4, -1.6],
+    fov: 38,
+    dur: 7,
+    sway: 0.16,
+    time: 'pagi',
+    title: 'Kios dari jalan',
+    text: 'Kontainer 5,5 × 4,0 m dengan denah L berdiri di taman. Dari trotoar, fasad kayu dan papan nama langsung terbaca.',
+  },
+  {
+    // lensa panjang: fasad dirapatkan, latar jadi padat
+    pos: [2.4, 1.75, 7.2],
+    target: [1.9, 1.5, -1.3],
+    fov: 30,
+    dur: 6.5,
+    sway: 0.1,
+    time: 'pagi',
+    title: 'Papan nama',
+    text: 'Lensa 26 mm membuat fasad terasa dekat: papan nama, jendela bulat, dan lampu tumblr di balik kaca.',
+  },
+  {
     // dekat dengan bukaan bar: counter memenuhi setengah bawah frame
     pos: [-2.6, 1.45, -5.2],
     target: [0.45, 1.55, -2.4],
     fov: 44,
-    dur: 7.5,
-    time: 'pagi',
+    dur: 7,
+    sway: 0.2,
+    rise: 0.12,
+    via: [[-1.4, 1.6, 0.6]],
+    time: 'siang',
     title: 'Bukaan bar',
-    text: 'Kontainer 5,5 × 4,0 m dengan denah L. Bukaan bar 5,5 m dibiarkan terbuka penuh di atas counter.',
+    text: 'Bukaan bar 5,5 m dibiarkan terbuka penuh di atas counter, jadi tamu dilayani langsung dari deck.',
   },
   {
     // mundur ke ujung deck: bar, deck, dan planter masuk satu frame
@@ -28,37 +57,86 @@ const SHOTS = [
     target: [0.3, 1.5, -1.6],
     fov: 44,
     dur: 7,
+    sway: 0.22,
     time: 'siang',
     title: 'Deck dan kanopi',
     text: 'Kanopi miring 2 m menaungi deck kayu yang menonjol 1,55 m, cukup untuk tamu yang menunggu pesanan.',
   },
   {
-    // detail counter: cangkir, mesin, lampu tumblr, jendela bulat
-    pos: [-2.4, 1.55, -4.9],
-    target: [0.45, 1.5, -2.6],
-    fov: 46,
-    dur: 7,
-    time: 'senja',
-    // lampu dekat kamera: bloom ditekan supaya kayu & bohlam tetap bertekstur
-    grade: { exposure: 0.9, bloom: 0.55, threshold: 0.05 },
-    title: 'Detail bar',
-    text: 'Susunan kerja barista: cangkir, mesin espresso, dan lampu tumblr yang menggantung di bawah soffit kayu.',
+    // pintu masuk di sisi timur; kamera memutari ujung belakang kios dulu
+    pos: [4.2, 1.55, -3.2],
+    target: [1.5, 1.4, -3.4],
+    fov: 40,
+    dur: 6.5,
+    sway: 0.14,
+    via: [[2.0, 1.7, -6.8]],
+    time: 'siang',
+    title: 'Pintu masuk',
+    text: 'Pintu geser di sisi masuk, di ujung deck. Dinding dalam lengan samping dilapisi kayu hangat.',
   },
   {
-    // sudut PPOB di sisi timur; kamera memutari ujung belakang kios dulu
+    // sudut PPOB di sisi timur, dilihat dari halaman
     pos: [5.2, 1.9, 1.2],
     target: [2.95, 1.55, -0.9],
     fov: 44,
-    dur: 8,
-    time: 'senja',
+    dur: 7,
+    sway: 0.2,
     grade: { exposure: 0.9, bloom: 0.55, threshold: 0.05 },
-    via: [
-      [-2.4, 1.9, -6.9],
-      [1.6, 2.3, -8.0],
-      [5.6, 2.2, -3.6],
-    ],
+    time: 'senja',
     title: 'Sudut PPOB',
     text: 'Bilik layanan di ujung lengan utama: dinding tosca dengan pita putih dan oranye, jendela layanan sejajar meja kasir.',
+  },
+  {
+    // barisan meja dari sisi kanan, kios jadi latar
+    pos: [13.4, 1.5, -6.6],
+    target: [4.2, 1.1, -4.4],
+    fov: 44,
+    dur: 7,
+    sway: 0.24,
+    rise: 0.1,
+    via: [[8.4, 2.3, -1.8]],
+    grade: { exposure: 0.95, bloom: 0.5, threshold: 0.05 },
+    time: 'senja',
+    title: 'Halaman meja',
+    text: 'Dua puluh dua set meja dan kursi lipat tersebar di halaman, cukup untuk rombongan besar.',
+  },
+  {
+    // naik ke atap: panel surya dan kemiringannya terlihat jelas
+    pos: [-4.6, 3.6, -8.4],
+    target: [1.0, 2.2, -3.2],
+    fov: 46,
+    dur: 7.5,
+    sway: 0.18,
+    via: [[3.0, 3.6, -9.4]],
+    grade: { exposure: 0.92, bloom: 0.5, threshold: 0.05 },
+    time: 'senja',
+    title: 'Panel surya',
+    text: 'Sepuluh modul surya 0,68 × 1,28 m memenuhi atap dengan kemiringan 20°, menghadap ke fasad depan.',
+  },
+  {
+    // detail tiang penangkal petir di sudut belakang, dilihat dari bawah
+    pos: [-3.6, 2.7, -9.4],
+    target: [-0.05, 2.9, -5.65],
+    fov: 34,
+    dur: 6,
+    sway: 0.12,
+    grade: { exposure: 0.85, bloom: 0.45, threshold: 0.06 },
+    time: 'senja',
+    title: 'Penangkal petir',
+    text: 'Tiang tembaga 3,35 m di sudut belakang, lengkap dengan dua penjepit, klem, dan pentanahan di tanah.',
+  },
+  {
+    // malam dari trotoar: lampu tumblr dan papan nama menyala
+    pos: [-3.6, 1.7, 6.2],
+    target: [1.3, 1.4, -1.0],
+    fov: 38,
+    dur: 7.5,
+    sway: 0.14,
+    rise: 0.1,
+    grade: { exposure: 0.8, bloom: 0.4, threshold: 0.1 },
+    time: 'malam',
+    title: 'Malam di trotoar',
+    text: 'Saat lampu jalan dan lampu tumblr menyala, kios jadi titik terang di tepi jalan.',
   },
   {
     // dari balik bar, mata kamera berada di jalur barista; masuk lewat atas
@@ -66,10 +144,12 @@ const SHOTS = [
     pos: [0.95, 1.72, -2.6],
     target: [0.42, 1.3, -4.5],
     fov: 56,
-    dur: 9,
-    time: 'malam',
+    dur: 8,
+    sway: 0.2,
     grade: { exposure: 0.78, bloom: 0.4, threshold: 0.1 },
     via: [
+      [-1.0, 1.9, 5.0],
+      [4.6, 2.2, 2.2],
       [5.6, 2.2, -3.4],
       [1.6, 2.1, -7.9],
       [-1.4, 1.75, -6.6],
@@ -77,6 +157,7 @@ const SHOTS = [
       [-0.4, 1.7, -0.35],
       [0.8, 1.72, -0.55],
     ],
+    time: 'malam',
     title: 'Dari balik bar',
     text: 'Jalur barista selebar 1,1 m: mesin espresso, rak cangkir, dan dapur di ujungnya. Tur selesai — kamera bebas dipakai lagi.',
   },
@@ -217,9 +298,10 @@ export function createTour({ camera, controls, setTime, onStage }) {
     path.getPoint(k, posV);
     targetV.lerpVectors(from.target, toTarget, k);
 
-    // drift: kamera menggeser sedikit mengelilingi target supaya hidup
+    // drift: kamera menggeser sedikit mengelilingi target supaya hidup.
+    // Tiap tembakan punya besar geser sendiri (`sway`) plus opsi naik (`rise`).
     offset.subVectors(posV, targetV);
-    const drift = 0.20 * t * t;
+    const drift = (shot.sway ?? 0.2) * t * t;
     const cos = Math.cos(drift);
     const sin = Math.sin(drift);
     const x = offset.x * cos - offset.z * sin;
@@ -228,6 +310,7 @@ export function createTour({ camera, controls, setTime, onStage }) {
     offset.z = z;
     offset.multiplyScalar(1 - 0.035 * t * t);
     posV.copy(targetV).add(offset);
+    if (shot.rise) posV.y += shot.rise * t * t;
 
     camera.position.copy(posV);
     controls.target.copy(targetV);
