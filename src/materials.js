@@ -1478,6 +1478,14 @@ export function createMaterials() {
     roughness: 0.4,
   });
 
+  // pita LED di kanal dinding: terang, tapi tidak sepanas bohlam terbuka
+  const ledStrip = new THREE.MeshStandardMaterial({
+    color: 0xffe9c8,
+    emissive: 0xffd2a0,
+    emissiveIntensity: 0.6,
+    roughness: 0.5,
+  });
+
   const ground = new THREE.MeshStandardMaterial({
     color: 0x1a2024,
     roughness: 0.94,
@@ -1699,6 +1707,7 @@ export function createMaterials() {
     seat,
     sign,
     lampShade,
+    ledStrip,
     bulb,
     ground,
     grass,

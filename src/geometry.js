@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 /**
  * Modul geometri: membangun seluruh model dari parameter (meter).
@@ -180,6 +181,19 @@ function addBox(parent, material, w, h, d, x, y, z, rotY = 0) {
   return mesh;
 }
 
+/** Kotak bersudut tumpul: dipakai untuk badan mesin & perabot supaya tidak
+ * terlihat seperti kotak tajam. `radius` = jari-jari pembulatan sudut. */
+function addRounded(parent, material, w, h, d, x, y, z, radius = 0.02, rotY = 0) {
+  const r = Math.min(radius, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001);
+  const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), material);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotY;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
 function addCylinder(parent, material, rTop, rBottom, h, x, y, z, seg = 14) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, seg), material);
   mesh.position.set(x, y, z);
@@ -197,61 +211,108 @@ function buildBarEquipment(parent, mats, x, zStart, topY) {
   g.name = 'bar-equipment';
   parent.add(g);
 
-  /* --- mesin espresso (menghadap keluar, -x) --- */
+  /* --- mesin espresso dua group (menghadap keluar, -x) --- */
   const zm = zStart - 0.65;
-  addBox(g, mats.machine, 0.40, 0.34, 0.56, x, topY + 0.17, zm);
-  addBox(g, mats.steel, 0.42, 0.025, 0.58, x, topY + 0.345, zm);
-  addBox(g, mats.steel, 0.015, 0.20, 0.52, x - 0.205, topY + 0.17, zm);
-  addBox(g, mats.steel, 0.28, 0.03, 0.52, x - 0.03, topY + 0.015, zm);
-
-  for (const dz of [-0.14, 0.14]) {
-    // group head + handle portafilter
-    addBox(g, mats.steel, 0.05, 0.13, 0.14, x - 0.19, topY + 0.18, zm + dz);
-    addBox(g, mats.counterBody, 0.16, 0.035, 0.05, x - 0.29, topY + 0.13, zm + dz);
+  // kaki karet + alas mesin
+  for (const dx of [-0.15, 0.15]) {
+    for (const dz of [-0.24, 0.24]) {
+      addCylinder(g, mats.holo, 0.013, 0.013, 0.03, x + dx, topY + 0.015, zm + dz, 10);
+    }
+  }
+  addRounded(g, mats.steel, 0.40, 0.05, 0.56, x, topY + 0.055, zm, 0.018);
+  // badan: sudut tumpul, panel depan stainless, tutup atas
+  addRounded(g, mats.machine, 0.38, 0.26, 0.54, x, topY + 0.21, zm, 0.045);
+  addRounded(g, mats.steel, 0.03, 0.22, 0.50, x - 0.185, topY + 0.21, zm, 0.012);
+  addRounded(g, mats.steel, 0.40, 0.025, 0.56, x, topY + 0.352, zm, 0.01);
+  // rel cangkir di atas mesin (pemanas)
+  for (const dx of [-0.15, 0.15]) {
+    const rail = addCylinder(g, mats.steel, 0.006, 0.006, 0.5, x + dx, topY + 0.4, zm, 8);
+    rail.rotation.x = Math.PI / 2;
   }
 
-  // steam wand (batang miring di sisi kanan mesin)
+  for (const dz of [-0.14, 0.14]) {
+    // group head menggantung di muka mesin, ring shower, dan gagang portafilter
+    addCylinder(g, mats.steel, 0.045, 0.045, 0.09, x - 0.19, topY + 0.075, zm + dz, 18);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.006, 8, 20), mats.steel);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(x - 0.19, topY + 0.028, zm + dz);
+    g.add(ring);
+    const handle = addCylinder(g, mats.counterBody, 0.011, 0.011, 0.13, x - 0.28, topY + 0.075, zm + dz, 10);
+    handle.rotation.z = Math.PI / 2;
+  }
+
+  // nampan tetes + kisi-kisi
+  addRounded(g, mats.steel, 0.30, 0.022, 0.50, x - 0.04, topY + 0.011, zm, 0.008);
+  for (let i = 0; i < 5; i++) {
+    addBox(g, mats.holo, 0.28, 0.006, 0.012, x - 0.04, topY + 0.024, zm + (i - 2) * 0.09);
+  }
+
+  // steam wand (batang miring) + kenop
   addRod(
     g,
     mats.steel,
-    new THREE.Vector3(x - 0.16, topY + 0.3, zm - 0.25),
-    new THREE.Vector3(x - 0.22, topY + 0.02, zm - 0.3),
-    0.011,
+    new THREE.Vector3(x - 0.13, topY + 0.31, zm - 0.23),
+    new THREE.Vector3(x - 0.19, topY + 0.04, zm - 0.29),
+    0.009,
   );
+  const wandKnob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10), mats.holo);
+  wandKnob.position.set(x - 0.13, topY + 0.32, zm - 0.23);
+  g.add(wandKnob);
 
-  // pressure gauge kecil di panel depan
-  const gauge = addCylinder(g, mats.steel, 0.035, 0.035, 0.015, x - 0.215, topY + 0.26, zm + 0.2, 12);
+  // pressure gauge + dua kenop uap di panel depan
+  const gauge = addCylinder(g, mats.steel, 0.032, 0.032, 0.014, x - 0.2, topY + 0.26, zm + 0.17, 16);
   gauge.rotation.z = Math.PI / 2;
+  const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.005, 8, 20), mats.holo);
+  bezel.rotation.y = Math.PI / 2;
+  bezel.position.set(x - 0.208, topY + 0.26, zm + 0.17);
+  g.add(bezel);
+  for (const dz of [-0.06, 0.06]) {
+    const knob = addCylinder(g, mats.holo, 0.014, 0.014, 0.022, x - 0.2, topY + 0.16, zm + dz, 12);
+    knob.rotation.z = Math.PI / 2;
+  }
+  // plat merek kecil di panel atas
+  addBox(g, mats.accent, 0.006, 0.03, 0.16, x - 0.202, topY + 0.3, zm);
 
   // cangkir di atas mesin (pemanas)
   for (const dz of [-0.1, 0, 0.1]) {
     for (let i = 0; i < 2; i++) {
-      addCylinder(g, mats.cup, 0.042, 0.034, 0.062, x + 0.06, topY + 0.39 + i * 0.066, zm + dz, 12);
+      addCylinder(g, mats.cup, 0.042, 0.034, 0.062, x + 0.06, topY + 0.4 + i * 0.066, zm + dz, 14);
     }
   }
 
   /* --- grinder --- */
   const zg = zStart - 1.55;
-  addBox(g, mats.machine, 0.22, 0.3, 0.24, x, topY + 0.15, zg);
-  addCylinder(g, mats.glass, 0.105, 0.055, 0.2, x, topY + 0.4, zg, 14);
-  addCylinder(g, mats.counterBody, 0.12, 0.12, 0.02, x, topY + 0.505, zg, 14);
-  addBox(g, mats.steel, 0.12, 0.03, 0.1, x - 0.09, topY + 0.12, zg);
-  addCylinder(g, mats.counterBody, 0.045, 0.038, 0.075, x - 0.14, topY + 0.045, zg, 12);
+  addRounded(g, mats.steel, 0.20, 0.03, 0.22, x, topY + 0.015, zg, 0.01);
+  addRounded(g, mats.machine, 0.18, 0.26, 0.20, x, topY + 0.16, zg, 0.035);
+  addCylinder(g, mats.glass, 0.1, 0.045, 0.16, x, topY + 0.37, zg, 18);
+  addCylinder(g, mats.holo, 0.105, 0.105, 0.012, x, topY + 0.455, zg, 18);
+  addRounded(g, mats.steel, 0.09, 0.05, 0.07, x - 0.1, topY + 0.17, zg, 0.012);
+  addCylinder(g, mats.holo, 0.036, 0.036, 0.06, x - 0.15, topY + 0.06, zg, 14);
+  const dial = addCylinder(g, mats.accent, 0.028, 0.028, 0.014, x - 0.092, topY + 0.24, zg, 14);
+  dial.rotation.z = Math.PI / 2;
 
   /* --- tumpukan cangkir siap pakai --- */
   const zc = zStart - 2.1;
   for (const dx of [-0.1, 0.02, 0.14]) {
     for (let i = 0; i < 4; i++) {
-      addCylinder(g, mats.cup, 0.046, 0.037, 0.068, x + dx, topY + 0.036 + i * 0.072, zc, 12);
+      addCylinder(g, mats.cup, 0.046, 0.037, 0.068, x + dx, topY + 0.036 + i * 0.072, zc, 14);
     }
   }
 
-  /* --- botol sirup --- */
+  /* --- botol sirup dengan pompa --- */
   const zs = zStart - 2.62;
   for (const dz of [0, 0.14, 0.28]) {
-    addCylinder(g, mats.accent, 0.033, 0.036, 0.19, x + 0.1, topY + 0.095, zs - dz, 12);
+    addCylinder(g, mats.accent, 0.033, 0.036, 0.19, x + 0.1, topY + 0.095, zs - dz, 14);
     addCylinder(g, mats.counterBody, 0.014, 0.014, 0.07, x + 0.1, topY + 0.225, zs - dz, 10);
+    addBox(g, mats.counterBody, 0.05, 0.012, 0.012, x + 0.12, topY + 0.262, zs - dz);
   }
+
+  /* --- pitcher susu, knock box, dan timbangan kecil --- */
+  addCylinder(g, mats.steel, 0.048, 0.04, 0.11, x + 0.12, topY + 0.055, zm + 0.42, 16);
+  addRounded(g, mats.counterBody, 0.16, 0.11, 0.2, x + 0.1, topY + 0.055, zStart - 2.35, 0.02);
+  const knockBar = addCylinder(g, mats.holo, 0.012, 0.012, 0.18, x + 0.1, topY + 0.115, zStart - 2.35, 10);
+  knockBar.rotation.x = Math.PI / 2;
+  addRounded(g, mats.holo, 0.12, 0.02, 0.12, x + 0.02, topY + 0.01, zStart - 0.25, 0.006);
 }
 
 /* ---------------------------------------------------------------- dinding */
@@ -1060,9 +1121,10 @@ function buildBarista(parent, p, mats) {
   const cx = t + 0.22;
   const mz = -(p.mainWidth + 0.55);
 
-  addBox(parent, mats.machine, 0.30, 0.26, 0.44, cx, topY + 0.13, mz);
-  addBox(parent, mats.machine, 0.34, 0.03, 0.48, cx, topY + 0.275, mz);
-  addBox(parent, mats.accent, 0.02, 0.07, 0.40, cx - 0.16, topY + 0.19, mz);
+  addRounded(parent, mats.steel, 0.30, 0.04, 0.44, cx, topY + 0.02, mz, 0.012);
+  addRounded(parent, mats.machine, 0.30, 0.24, 0.44, cx, topY + 0.16, mz, 0.04);
+  addRounded(parent, mats.steel, 0.32, 0.022, 0.46, cx, topY + 0.29, mz, 0.01);
+  addRounded(parent, mats.accent, 0.016, 0.035, 0.12, cx - 0.155, topY + 0.2, mz, 0.006);
 
   // dua group head + portafilter menghadap jalan
   for (const dz of [-0.11, 0.11]) {
@@ -1078,7 +1140,7 @@ function buildBarista(parent, p, mats) {
     handle.position.set(cx - 0.09, topY + 0.085, mz + dz);
     parent.add(handle);
   }
-  addBox(parent, mats.holoLight, 0.16, 0.02, 0.34, cx - 0.15, topY + 0.01, mz);
+  addRounded(parent, mats.holoLight, 0.16, 0.02, 0.34, cx - 0.15, topY + 0.01, mz, 0.006);
 
   // steam wand
   const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.18, 8), mats.machine);
@@ -1087,10 +1149,13 @@ function buildBarista(parent, p, mats) {
   parent.add(wand);
 
   // grinder + hopper
-  addBox(parent, mats.counterBody, 0.18, 0.30, 0.20, cx, topY + 0.15, mz - 0.42);
-  const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.13, 16), mats.holo);
-  hopper.position.set(cx, topY + 0.37, mz - 0.42);
+  addRounded(parent, mats.counterBody, 0.18, 0.30, 0.20, cx, topY + 0.15, mz - 0.42, 0.03);
+  const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.045, 0.15, 18), mats.glass);
+  hopper.position.set(cx, topY + 0.375, mz - 0.42);
   parent.add(hopper);
+  const hopperLid = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.01, 18), mats.holo);
+  hopperLid.position.set(cx, topY + 0.455, mz - 0.42);
+  parent.add(hopperLid);
 
   // cangkir + pitcher
   for (let i = 0; i < 3; i++) {
@@ -1413,14 +1478,14 @@ function buildPpobBranding(parent, mats, p, s1, s2, s1Win, win) {
  * `axis` = arah memanjang kanal; `dir` = arah sinar keluar dari dinding pada
  * sumbu tegak lurusnya.
  */
-function addSideLight(parent, mats, { x, y, z, len, axis = 'z', dir = -1, power = 0.9 }) {
+function addSideLight(parent, mats, { x, y, z, len, axis = 'z', dir = -1, power = 0.45 }) {
   const alongZ = axis === 'z';
   // kanal aluminium menempel dinding
   addBox(parent, mats.holo, alongZ ? 0.045 : len, 0.05, alongZ ? len : 0.045, x, y, z);
   // pita LED terang di bibir bawah kanal
   addBox(
     parent,
-    mats.bulb,
+    mats.ledStrip,
     alongZ ? 0.016 : len - 0.06,
     0.016,
     alongZ ? len - 0.06 : 0.016,

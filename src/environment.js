@@ -331,7 +331,7 @@ const RAW_PRESETS = {
     lamp: 4.2,
     soffit: 0.45,
     chalk: 0.3,
-    modelLights: 2.4,
+    modelLights: 1.7,
     night: 1,
   },
 };
@@ -423,8 +423,10 @@ export function createEnvironment(renderer, scene, materials) {
     scene.add(light);
     nightLights.push({ light, base: intensity });
   };
-  addNightLight(-1.15, 1.82, -1.5, 10, 8.5);
-  addNightLight(-1.15, 1.82, -4.0, 10, 8.5);
+  // wash fasad: dinaikkan di atas bukaan bar dan digeser keluar, supaya
+  // cahayanya tidak menyorot masuk ke ruang bar (dulu terasa silau di dalam)
+  addNightLight(-2.6, 2.7, -1.5, 8, 8);
+  addNightLight(-2.6, 2.7, -4.0, 8, 8);
   addNightLight(-1.3, 0.95, -2.7, 3.4, 6, 0xffc98f);
   addNightLight(1.6, 1.2, -3.4, 3.4, 5.5, 0xffd0a0);
   // wash lampu ke fasad & papan nama
@@ -469,6 +471,8 @@ export function createEnvironment(renderer, scene, materials) {
 
     // pendar material: lampu bohlam, wordmark, lampu jalan, soffit, papan menu
     if (materials.bulb) materials.bulb.emissiveIntensity = s.bulb;
+    // pita LED dinding menyala lebih pelan dari bohlam, supaya tidak silau
+    if (materials.ledStrip) materials.ledStrip.emissiveIntensity = 0.08 + s.bulb * 0.1;
     if (materials.streetLamp) materials.streetLamp.emissiveIntensity = s.lamp;
     if (materials.soffit) materials.soffit.emissiveIntensity = s.soffit;
     if (materials.chalk) materials.chalk.emissiveIntensity = s.chalk;
