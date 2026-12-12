@@ -1437,6 +1437,20 @@ export function createMaterials() {
     metalness: 0.05,
   });
 
+  // papan nama 3D: muka huruf yang menyala + dinding huruf gelap (bingkai)
+  const signFace = new THREE.MeshStandardMaterial({
+    color: 0xf7f2e8,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.06,
+    roughness: 0.4,
+    metalness: 0.05,
+  });
+  const signFrame = new THREE.MeshStandardMaterial({
+    color: 0x15171b,
+    roughness: 0.42,
+    metalness: 0.55,
+  });
+
   // panel surya di atap: kaca sel biru gelap + rangka aluminium
   const solarTex = new THREE.CanvasTexture(solarPanelCanvas());
   solarTex.colorSpace = THREE.SRGBColorSpace;
@@ -1729,6 +1743,8 @@ export function createMaterials() {
     planter,
     steel,
     chrome,
+    signFace,
+    signFrame,
     screen,
     board,
     asphalt,

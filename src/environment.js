@@ -481,6 +481,13 @@ export function createEnvironment(renderer, scene, materials) {
       materials.sign.emissive.copy(s.signColor);
       materials.sign.color.copy(s.signBase);
     }
+    // papan nama 3D: muka huruf menyala mengikuti waktu, bingkai tetap gelap
+    if (materials.signFace) {
+      // muka huruf sedikit menyala sejak siang, makin terang saat malam
+      materials.signFace.emissiveIntensity = 0.1 + s.sign * 0.45;
+      materials.signFace.emissive.copy(s.signColor);
+      materials.signFace.color.copy(s.signBase);
+    }
   }
 
   /** Tukar tekstur langit & IBL (dipanggil di tengah transisi). */

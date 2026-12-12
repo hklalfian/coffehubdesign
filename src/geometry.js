@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { buildChannelSign } from './sign.js';
 
 /**
  * Modul geometri: membangun seluruh model dari parameter (meter).
@@ -587,24 +588,30 @@ function buildAwning(parent, edge, h, t, f, mats) {
 }
 
 /**
- * Wordmark di fasad depan (S6): huruf balok berdiri di atas bibir atap,
- * TANPA papan/bingkai belakang dan tanpa teks tambahan. Bidang hurufnya
- * berlatar transparan, jadi yang terlihat hanya tulisannya.
+ * Wordmark di fasad depan (S6): huruf timbul 3D (channel letter) berdiri di
+ * atas bibir atap. Bentuk huruf diambil dari berkas logo, jadi fontnya tidak
+ * berubah. Muka huruf menyala, dinding huruf gelap sebagai bingkai. Dua set
+ * huruf dipasang punggung-punggung supaya terbaca benar dari depan dan
+ * belakang.
  */
 function buildFrontSign(parent, edge, h, t, mats) {
   const { w: signW, h: signH } = frontSignSize(edge.len);
   const y0 = h + 0.1; // pangkal huruf, sedikit di atas garis atap
-  const yc = y0 + signH / 2;
   const out = t / 2 + 0.06;
   const mid = edge.len / 2;
 
-  // bidang huruf menghadap keluar (tanpa papan di belakangnya)
   const face = placeOnEdge(edge, mid, out);
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), mats.sign);
-  mesh.position.set(face.x, yc, face.z);
-  mesh.rotation.y = face.rotY;
-  mesh.castShadow = false;
-  parent.add(mesh);
+  const sign = buildChannelSign({
+    width: signW,
+    height: signH,
+    depth: 0.07,
+    gap: 0.02,
+    faceMat: mats.signFace,
+    frameMat: mats.signFrame,
+  });
+  sign.position.set(face.x, y0, face.z);
+  sign.rotation.y = face.rotY;
+  parent.add(sign);
 
   // dua kaki tipis dari bibir atap ke dasar huruf
   for (const u of [mid - signW * 0.3, mid + signW * 0.3]) {
