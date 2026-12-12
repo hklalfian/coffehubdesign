@@ -1553,6 +1553,14 @@ export function createMaterials() {
     envMapIntensity: 1.1,
   });
 
+  // krom mengkilap untuk kran air (lebih terang & lebih halus dari steel)
+  const chrome = new THREE.MeshStandardMaterial({
+    color: 0xe4e8ea,
+    metalness: 1,
+    roughness: 0.14,
+    envMapIntensity: 1.5,
+  });
+
   // layar monitor (kasir & PPOB): kaca gelap dengan pendar biru
   const screen = new THREE.MeshStandardMaterial({
     color: 0x101a2a,
@@ -1720,6 +1728,7 @@ export function createMaterials() {
     grassTuft,
     planter,
     steel,
+    chrome,
     screen,
     board,
     asphalt,
