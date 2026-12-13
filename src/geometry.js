@@ -624,9 +624,11 @@ function buildFrontSign(parent, edge, h, t, mats) {
  * Papan nama kedua di atas pintu masuk (S4), menghadap ke sisi seberang
  * fasad depan. Bentuknya sama: huruf timbul 3D dengan muka menyala.
  */
-function buildEntranceSign(parent, edge, h, t, mats, u) {
-  const w = Math.min(1.7, edge.len * 0.42);
-  const hh = w / 3.44; // rasio wordmark
+function buildEntranceSign(parent, edge, h, t, mats, u, size) {
+  // ukuran huruf sengaja sama dengan wordmark di atas bukaan bar, jadi lebar
+  // dan tingginya diambil dari ukuran papan fasad depan (bukan rasio sendiri)
+  const w = Math.min(size.w, edge.len * 0.94);
+  const hh = (w / size.w) * size.h;
   const y0 = h + 0.08;
   const out = t / 2 + 0.05;
   const p = placeOnEdge(edge, u, out);
@@ -825,7 +827,7 @@ export function buildModel(rawParams, mats) {
   buildEntrance(group, p, mats, { doorU0, doorU1, doorW, h, t });
   buildFrontSign(group, edges[FRONT_EDGE], h, t, mats);
   // papan nama kembar di atas pintu masuk, berseberangan dengan fasad depan
-  buildEntranceSign(group, edges[3], h, t, mats, (doorU0 + doorU1) / 2);
+  buildEntranceSign(group, edges[3], h, t, mats, (doorU0 + doorU1) / 2, signSize);
   buildFrontYard(group, edges[FRONT_EDGE], h, mats);
 
   // --- wastafel luar di ujung belakang (S5, sisi dapur)
