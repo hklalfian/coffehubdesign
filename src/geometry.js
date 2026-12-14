@@ -873,7 +873,7 @@ export function buildModel(rawParams, mats) {
   buildPartition(group, p, mats);
   buildKitchen(group, p, mats);
   buildBarista(group, p, mats);
-  buildBarScreens(group, p, mats);
+  const updateScreens = buildBarScreens(group, p, mats);
   buildBarSinks(group, p, mats);
   buildCashier(group, p, mats);
   buildFridge(group, mats);
@@ -933,7 +933,7 @@ export function buildModel(rawParams, mats) {
 
   // footprint dipakai lanskap untuk menyembunyikan pohon yang benar-benar
   // menabrak tapak bangunan (bukan seluruh bounding box termasuk deck/tanda)
-  group.userData = { metrics, roof, params: p, sides, footprint: pts };
+  group.userData = { metrics, roof, params: p, sides, footprint: pts, updateScreens };
   return group;
 }
 
@@ -1273,16 +1273,18 @@ function buildBarista(parent, p, mats) {
 }
 
 /**
- * Papan menu digital di dinding belakang bar (sisi dalam S4). Empat layar
- * menggantung di baris atas, sedikit menunduk supaya nyaman dilihat, dan
- * memperlihatkan menu serta iklan minuman andalan.
+ * Papan menu digital di dinding belakang bar (sisi dalam S4). Tiga layar
+ * dipasang rapat tanpa bezel, jadi tampak seperti satu dinding video, dan
+ * isinya bergerak: menu berganti dengan silang-lerut, baris promosi berjalan,
+ * serta kilau cahaya menyapu layar.
  */
-const BAR_SCREENS = [
-  { z: -1.85, w: 0.54, board: 0 },
-  { z: -3.46, w: 0.52, board: 1 },
-  { z: -4.06, w: 0.52, board: 2 },
-  { z: -4.66, w: 0.52, board: 3 },
-];
+const SCREEN_W = 0.58; // lebar satu layar (m), 16:9
+const SCREEN_H = (SCREEN_W * 9) / 16;
+const SCREEN_Y = 1.64; // titik tengah baris layar
+const SCREEN_EDGE_Z = -3.22; // tepi layar pertama, 5 cm dari kusen pintu
+
+// tiap layar memutar dua menu bergantian, jadi empat menu tetap terlihat
+const BAR_SCREENS = [0, 1, 2];
 
 const SCREEN_BOARDS = [
   {
@@ -1323,14 +1325,24 @@ const SCREEN_BOARDS = [
   },
 ];
 
+// ukuran kanvas layar (logis 640x360, diskalakan saat digambar)
+const SCREEN_CANVAS_W = 480;
+const SCREEN_CANVAS_H = 270;
+const SCREEN_LOGICAL_W = 640;
+const SCREEN_LOGICAL_H = 360;
+const SCREEN_FPS = 15; // teks bergerak tetap halus, beban GPU tetap ringan
+const SCREEN_CYCLE = 8; // detik per menu
+const SCREEN_FADE = 0.9; // detik silang-lerut
+
+// teks promosi yang berjalan di kaki layar
+const SCREEN_TICKER =
+  'PROMO HARI INI · KOPI + CROISSANT 25K · ES KOPI SUSU 18K · GRATIS BIJI KOPI TIAP BELANJA 100K · BUKA 08.00–22.00 · ';
+
 /** Lukis satu papan menu digital (latar gelap hangat, garis emas, cangkir). */
-function screenCanvas(board) {
-  const W = 640;
-  const H = 360;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+function drawBoardArt(ctx, board) {
+  const W = SCREEN_LOGICAL_W;
+  const H = SCREEN_LOGICAL_H;
+  ctx.save();
 
   const bg = ctx.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, '#1a1512');
@@ -1431,7 +1443,78 @@ function screenCanvas(board) {
   ctx.fillText('SEJAK 2024 · KOPI LOKAL', W - 44, H - 36);
   ctx.textAlign = 'left';
 
-  return canvas;
+  ctx.restore();
+}
+
+/** Baris promosi berjalan dari kanan ke kiri di kaki layar. */
+function drawTicker(ctx, t) {
+  const W = SCREEN_LOGICAL_W;
+  const H = SCREEN_LOGICAL_H;
+  const top = H - 52;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(9,7,6,0.86)';
+  ctx.fillRect(0, top, W, 30);
+  ctx.beginPath();
+  ctx.rect(0, top, W, 30);
+  ctx.clip();
+
+  ctx.fillStyle = '#f0bf74';
+  ctx.font = '600 17px Arial, sans-serif';
+  const textW = ctx.measureText(SCREEN_TICKER).width;
+  const speed = 62; // piksel logis per detik
+  let x = -((t * speed) % textW);
+  for (; x < W; x += textW) ctx.fillText(SCREEN_TICKER, x, top + 21);
+  ctx.restore();
+}
+
+/** Kilau cahaya menyapu layar seperti iklan di pusat perbelanjaan. */
+function drawShine(ctx, t) {
+  const W = SCREEN_LOGICAL_W;
+  const H = SCREEN_LOGICAL_H;
+  const p = (t % 6.5) / 6.5;
+  const x = -260 + p * (W + 520);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(x, 0, x + 220, H);
+  g.addColorStop(0, 'rgba(255,214,150,0)');
+  g.addColorStop(0.5, 'rgba(255,214,150,0.12)');
+  g.addColorStop(1, 'rgba(255,214,150,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+/** Gambar satu bingkai layar: menu aktif, silang-lerut, promosi berjalan. */
+function drawScreenFrame(screen, time) {
+  const ctx = screen.ctx;
+  const t = time + screen.offset;
+  const cycle = t % SCREEN_CYCLE;
+  const fadeStart = SCREEN_CYCLE - SCREEN_FADE;
+  const mix = cycle > fadeStart ? (cycle - fadeStart) / SCREEN_FADE : 0;
+  const step = Math.floor(t / SCREEN_CYCLE);
+  const current = screen.boards[step % screen.boards.length];
+  const next = screen.boards[(step + 1) % screen.boards.length];
+
+  ctx.setTransform(
+    SCREEN_CANVAS_W / SCREEN_LOGICAL_W,
+    0,
+    0,
+    SCREEN_CANVAS_H / SCREEN_LOGICAL_H,
+    0,
+    0,
+  );
+  ctx.clearRect(0, 0, SCREEN_LOGICAL_W, SCREEN_LOGICAL_H);
+  drawBoardArt(ctx, SCREEN_BOARDS[current]);
+  if (mix > 0) {
+    ctx.globalAlpha = mix;
+    drawBoardArt(ctx, SCREEN_BOARDS[next]);
+    ctx.globalAlpha = 1;
+  }
+  drawTicker(ctx, t);
+  drawShine(ctx, t);
+  screen.tex.needsUpdate = true;
 }
 
 /**
@@ -1494,27 +1577,30 @@ function buildBarSinks(parent, p, mats) {
   }
 }
 
+/**
+ * Rakit layar: tiga panel tanpa bezel, tepi tepat bertemu tepi, lalu
+ * kembalikan fungsi pembaru yang memanggil ulang penggambaran tiap detik.
+ */
 function buildBarScreens(parent, p, mats) {
   const wallX = p.sideWidth - p.wallThickness - 0.012; // muka dalam lapis kayu S4
-  const h = 0.3;
   const tilt = 0.13; // menunduk sedikit ke arah bar
-  const yc = 1.7; // baris paling atas, di bawah plafon
+  const screens = [];
 
-  BAR_SCREENS.forEach((board) => {
+  BAR_SCREENS.forEach((boardIndex, i) => {
+    // tepi layar bertemu tepi (tumpang 4 mm) supaya tidak ada celah garis
+    const zc = SCREEN_EDGE_Z - SCREEN_W / 2 - i * (SCREEN_W - 0.004);
     const g = new THREE.Group();
     g.name = 'bar-screen';
-    g.position.set(wallX - 0.05, yc, board.z);
+    g.position.set(wallX, SCREEN_Y, zc);
     g.rotation.z = tilt;
     parent.add(g);
 
-    // bezel hitam tipis
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.05, h + 0.05, board.w + 0.05), mats.holo);
-    frame.position.x = 0.006;
-    frame.castShadow = true;
-    g.add(frame);
+    const canvas = document.createElement('canvas');
+    canvas.width = SCREEN_CANVAS_W;
+    canvas.height = SCREEN_CANVAS_H;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-    // layar berpendar
-    const tex = new THREE.CanvasTexture(screenCanvas(SCREEN_BOARDS[board.board]));
+    const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
@@ -1524,17 +1610,30 @@ function buildBarScreens(parent, p, mats) {
       roughness: 0.16,
       metalness: 0.0,
     });
-    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.012, h, board.w), mat);
-    screen.position.x = -0.026;
-    screen.name = 'bar-screen-panel';
-    screen.castShadow = false;
-    g.add(screen);
 
-    // dua lengan penopang ke dinding
-    for (const dz of [-board.w / 2 + 0.09, board.w / 2 - 0.09]) {
-      addBox(parent, mats.holo, 0.07, 0.028, 0.028, wallX - 0.028, yc + h / 2 - 0.03, board.z + dz);
-    }
+    // panel layar polos: punggung menempel dinding, tanpa kusen hitam
+    const panels = new THREE.Mesh(new THREE.BoxGeometry(0.012, SCREEN_H, SCREEN_W), mat);
+    panels.position.x = -0.006;
+    panels.name = 'bar-screen-panel';
+    panels.castShadow = false;
+    g.add(panels);
+
+    screens.push({
+      ctx,
+      tex,
+      boards: [boardIndex % SCREEN_BOARDS.length, (boardIndex + 1) % SCREEN_BOARDS.length],
+      offset: i * 1.9, // tiap layar berganti menu sedikit berbeda waktu
+    });
   });
+
+  screens.forEach((screen) => drawScreenFrame(screen, 0));
+
+  let last = -1;
+  return (time) => {
+    if (time - last < 1 / SCREEN_FPS) return;
+    last = time;
+    for (const screen of screens) drawScreenFrame(screen, time);
+  };
 }
 
 /** Kasir: meja layanan di lengan utama (kanan), di bawah jendela bulat. */

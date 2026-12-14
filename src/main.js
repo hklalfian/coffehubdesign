@@ -588,6 +588,8 @@ function animate(now) {
   env.update(dt);
   atmosphere.update(dt, env.night, env.sunDir);
   stringLights.setNight(env.night);
+  // layar menu bar: baris promosi berjalan + pergantian menu
+  model.userData.updateScreens(now * 0.001);
   hotspots.update();
   applyGrade(dt);
   gradePass.uniforms.uTime.value = now * 0.001;
