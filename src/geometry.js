@@ -669,15 +669,15 @@ const FRONT_EDGE = 5;
 /**
  * Kulkas showcase satu pintu di pojok kasir. Muka pintunya sejajar dinding
  * luar S6, jadi isinya bisa dijangkau dari bukaan bar. Dinding bar setinggi
- * 1 m dipotong di posisi ini, 80 mm lebih lebar dari badannya.
+ * 1 m dipotong di posisi ini, sedikit lebih lebar dari badannya.
  */
 const FRIDGE = {
-  z0: -1.6, // sisi belakang kulkas, ke arah dapur
-  z1: -0.8, // sisi dekat sudut kasir
-  depth: 0.62,
-  height: 1.72, // diukur dari lantai dalam
-  notch0: -1.68, // tepi potongan dinding bar
-  notch1: -0.72,
+  z0: -1.52, // sisi belakang kulkas, ke arah dapur
+  z1: -0.92, // sisi dekat sudut kasir
+  depth: 0.46,
+  height: 1.62, // diukur dari lantai dalam
+  notch0: -1.58, // tepi potongan dinding bar
+  notch1: -0.86,
 };
 
 /**
@@ -1956,7 +1956,7 @@ function buildFridge(parent, mats) {
     }
   });
   for (let i = 0; i < 3; i++) {
-    addBox(g, mats.cup, 0.12, 0.2, 0.1, x0 + 0.22, y0 + 0.22, z0 + 0.22 + i * 0.22);
+    addBox(g, mats.cup, 0.12, 0.2, 0.1, x0 + 0.22, y0 + 0.22, z0 + 0.2 + i * 0.16);
   }
 
   // pintu kaca + kusen
