@@ -79,7 +79,7 @@ const atmosphere = createAtmosphere(scene, {
   trees: landscape.trees,
 });
 
-// objek yang bisa digeser: semua pohon/semak + setiap pair meja/kursi
+// objek yang bisa digeser: semak + setiap pair meja/kursi (pohon dipatok)
 for (const pair of camping.children) pair.userData.draggable = true;
 
 /* ------------------------------------------------------------- interaksi */
@@ -88,7 +88,6 @@ const placement = createPlacement({
   renderer,
   camera,
   controls,
-  trees: landscape.trees,
   bushes: landscape.bushes,
   pairs: camping.children,
   onMoved: () => refreshBushes(),

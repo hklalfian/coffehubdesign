@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { DEFAULT_LAYOUT } from './layout.js';
+import { BUSH_LAYOUT } from './layout.js';
 
 /**
- * Interaksi scene: menyeret objek (pohon, semak, meja/kursi) dan menggerakkan
- * kamera (WASD/QE, dobel-klik fokus). Semua state sementara (raycaster, bidang
- * seret, tombol yang ditekan) hidup di dalam modul masing-masing, jadi main.js
- * tidak perlu menyimpan variabel global untuk itu.
+ * Interaksi scene: menyeret semak dan meja/kursi (pohon dipatok), lalu
+ * menggerakkan kamera (WASD/QE, dobel-klik fokus). Semua state sementara
+ * (raycaster, bidang seret, tombol yang ditekan) hidup di modul ini, jadi
+ * main.js tidak perlu menyimpan variabel global.
  */
 
-// v4: susunan hasil penataan pemakai dibekukan di layout.js; snapshot v1-v3
-// yang lama tidak dipakai lagi supaya susunan baru langsung terlihat.
+// v4: susunan semak & meja hasil penataan dibekukan di layout.js/seating.js;
+// snapshot v1-v3 yang lama tidak dipakai lagi supaya susunan baru terlihat.
 const POS_KEY = 'coffehub.posisi.v4';
 const CENTER = new THREE.Vector3(2.2, 0, -2.6);
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
@@ -27,8 +27,8 @@ function readStored() {
  * Penempatan objek: drag & drop yang tersimpan di localStorage.
  * `onMoved` dipanggil setelah objek dilepas supaya semak bisa ditata ulang.
  */
-export function createPlacement({ renderer, camera, controls, trees, bushes, pairs, onMoved }) {
-  const items = [...trees, ...bushes, ...pairs];
+export function createPlacement({ renderer, camera, controls, bushes, pairs, onMoved }) {
+  const items = [...bushes, ...pairs];
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   // Bidang seret sejajar layar lewat pangkal objek: gerakan kursor terasa 1:1
@@ -54,7 +54,6 @@ export function createPlacement({ renderer, camera, controls, trees, bushes, pai
       localStorage.setItem(
         POS_KEY,
         JSON.stringify({
-          trees: snapshot(trees),
           bushes: snapshot(bushes),
           pairs: snapshot(pairs),
         }),
@@ -67,9 +66,9 @@ export function createPlacement({ renderer, camera, controls, trees, bushes, pai
   /** Terapkan susunan yang tersimpan; semak yang pernah digeser jadi manual. */
   function restore() {
     // susunan tersimpan di browser menang; kalau belum ada (mis. situs baru
-    // dibuka di perangkat lain), pakai susunan hasil penataan yang dibekukan
-    // di layout.js supaya tampilannya sama dengan lokal.
-    const saved = readStored() || DEFAULT_LAYOUT;
+    // dibuka di perangkat lain), pakai susunan yang dibekukan di layout.js
+    // (semak) dan seating.js (meja) supaya tampilannya sama dengan lokal.
+    const saved = readStored() || { bushes: BUSH_LAYOUT };
     const apply = (list, arr, manual = false) => {
       if (!Array.isArray(arr)) return;
       list.forEach((obj, i) => {
@@ -84,7 +83,6 @@ export function createPlacement({ renderer, camera, controls, trees, bushes, pai
         }
       });
     };
-    apply(trees, saved.trees);
     apply(bushes, saved.bushes, true);
     apply(pairs, saved.pairs);
   }
@@ -115,7 +113,7 @@ export function createPlacement({ renderer, camera, controls, trees, bushes, pai
     controls.enabled = true;
     renderer.domElement.style.cursor = '';
     // semak yang dipindah manual menetap di posisi barunya
-    if (moved.userData.radius !== undefined) {
+    if (moved.userData.kind === 'bush') {
       moved.userData.manual = true;
       moved.userData.base = { x: moved.position.x, z: moved.position.z };
     }

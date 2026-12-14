@@ -45,7 +45,7 @@ export function createUI({ onView, onRoofToggle, onTime, onLock, onSave, onPalet
     });
   }
 
-  // kunci posisi pohon & pair meja supaya tidak tergeser tanpa sengaja
+  // kunci posisi semak & pair meja supaya tidak tergeser tanpa sengaja
   const lockBtn = document.getElementById('lock-toggle');
   let locked = false;
   if (lockBtn) {

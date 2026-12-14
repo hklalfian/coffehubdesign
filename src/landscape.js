@@ -57,9 +57,9 @@ function inBushBusy(x, z, pad = 0.85) {
 }
 
 /**
- * Susunan pohon hasil penataan di preview, dirapikan menjadi baris-baris:
- * deret seberang jalan, rumpun belakang kios, deret sisi timur, dan sepasang
- * pohon di halaman depan. `s` = skala, `r` = rotasi Y (radian).
+ * Susunan pohon tetap (hasil penataan terakhir di preview). Pohon tidak bisa
+ * digeser lagi, jadi daftar ini satu-satunya sumber posisinya.
+ * `s` = skala, `r` = rotasi Y (radian).
  */
 const TREE_LAYOUT = [
   // deret seberang jalan (z = 18,6), jarak antar pohon 4,2 m
@@ -72,20 +72,20 @@ const TREE_LAYOUT = [
   { x: 10.5, z: 18.6, s: 0.99, r: 2.04 },
   { x: 14.7, z: 18.6, s: 1.01, r: 1.19 },
   // rumpun belakang kios (z = -13,5), jarak antar pohon 4,2 m
-  { x: -10.5, z: -13.5, s: 1.0, r: 4.78 },
-  { x: -6.3, z: -13.5, s: 1.22, r: 1.25 },
-  { x: -2.1, z: -13.5, s: 1.24, r: 0.1 },
+  { x: -10.516, z: -13.546, s: 1.0, r: 4.78 },
+  { x: -5.781, z: -12.8, s: 1.22, r: 1.25 },
+  { x: -2.406, z: -13.385, s: 1.24, r: 0.1 },
   { x: 2.1, z: -13.5, s: 0.86, r: 4.04 },
   { x: 6.3, z: -13.5, s: 0.96, r: 2.12 },
-  { x: 10.5, z: -13.5, s: 1.21, r: 1.01 },
-  // deret sisi timur (x = 15,6), jarak antar pohon 4,8 m
-  { x: 15.6, z: -12.6, s: 0.95, r: 0.73 },
-  { x: 15.6, z: -7.8, s: 1.21, r: 2.2 },
-  { x: 15.6, z: -3.0, s: 1.05, r: 1.86 },
+  { x: 10.403, z: -13.685, s: 1.21, r: 1.01 },
+  // deret sisi timur dan halaman depan
+  { x: 7.953, z: 2.071, s: 0.95, r: 0.73 },
+  { x: 16.367, z: -13.961, s: 1.21, r: 2.2 },
+  { x: 21.13, z: 1.813, s: 1.05, r: 1.86 },
   { x: 15.6, z: 1.8, s: 1.23, r: 2.9 },
-  // sepasang pohon di halaman depan, antara kios dan jalan (z = 2,0)
-  { x: -7.4, z: 2.4, s: 1.27, r: 0.31 },
-  { x: -0.6, z: 2.4, s: 1.25, r: 3.76 },
+  // sepasang pohon di halaman depan, antara kios dan jalan
+  { x: -8.133, z: 1.113, s: 1.27, r: 0.31 },
+  { x: -0.528, z: 1.376, s: 1.25, r: 3.76 },
 ];
 
 function angleDelta(a, b) {
@@ -381,7 +381,7 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
   group.add(buildRoad(mats));
 
   const items = [];
-  const trees = []; // pohon yang bisa digeser pemakai
+  const trees = []; // pohon tetap (dipakai LOD, angin, dan uplight)
   const bushes = []; // semak hias yang bisa digeser pemakai
 
   // --- pepohonan EZ-Tree: susunan hasil penataan di preview tetap sama
@@ -509,7 +509,7 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
     const taken = []; // posisi semak yang sudah ditempatkan pada proses ini
     for (const item of items) {
       const p = item.position;
-      if (item.userData.draggable && item.userData.radius === undefined) {
+      if (item.userData.kind === 'tree') {
         // pohon: hanya disembunyikan kalau benar-benar menembus dinding
         item.visible = !nearFootprint(poly, p.x, p.z, 0.35);
         continue;

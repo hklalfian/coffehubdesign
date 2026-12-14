@@ -17,34 +17,35 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
  * 8 di halaman depan (sisi S6, keluar -x) dan 14 di belakang kios (sisi S5).
  */
 
-/** Satu "pair" muat dalam ±0,95 × ±0,7 m; jarak antar pair ≥ 2,7 m. */
+/**
+ * Susunan default 22 pair meja+kursi (satu-satunya sumber posisinya; tidak ada
+ * daftar kembar di file lain). Tiap pair muat dalam ±0,95 × ±0,7 m dan jarak
+ * antar pair terdekat 2,2 m. Posisi hasil seret pemakai tetap disimpan di
+ * localStorage dan menang atas daftar ini.
+ */
 const PAIRS = [
-  // --- halaman depan: satu baris menghadap fasad S6
-  { x: -4.9, z: 1.2, rot: 0.06 },
-  { x: -4.9, z: -1.5, rot: -0.04 },
+  { x: -7.767, z: -1.681, rot: 0.06 },
+  { x: -4.745, z: -1.788, rot: -0.04 },
   { x: -4.9, z: -4.2, rot: 0.09 },
-  { x: -4.9, z: -6.9, rot: -0.02 },
-  // --- belakang kios: dua baris tiga kolom
-  { x: -2.2, z: -7.6, rot: 0.12 },
-  { x: 0.75, z: -7.6, rot: -0.08 },
-  { x: 3.7, z: -7.6, rot: 0.05 },
-  { x: -2.2, z: -10.4, rot: -0.1 },
-  { x: 0.75, z: -10.4, rot: 0.07 },
-  { x: 3.7, z: -10.4, rot: -0.05 },
-  // --- halaman depan, lanjutan ke belakang
+  { x: -8.061, z: -4.108, rot: -0.02 },
+  { x: 4.919, z: -1.773, rot: 0.12 },
+  { x: 4.884, z: -4.713, rot: -0.08 },
+  { x: 11.617, z: -1.665, rot: 0.05 },
+  { x: 8.21, z: -1.874, rot: -0.1 },
+  { x: 8.15, z: -4.623, rot: 0.07 },
+  { x: 11.816, z: -4.722, rot: -0.05 },
   { x: -4.9, z: -6.9, rot: 0.05 },
-  { x: -7.4, z: -6.9, rot: -0.06 },
+  { x: -8.02, z: -6.727, rot: -0.06 },
   { x: -4.9, z: -9.6, rot: 0.08 },
-  { x: -7.4, z: -9.6, rot: -0.03 },
-  // --- belakang kios: dua baris empat kolom
-  { x: -2.2, z: -7.6, rot: 0.06 },
-  { x: 0.75, z: -7.6, rot: -0.07 },
-  { x: 3.7, z: -7.6, rot: 0.04 },
-  { x: 6.65, z: -7.6, rot: -0.09 },
-  { x: -2.2, z: -10.4, rot: 0.1 },
-  { x: 0.75, z: -10.4, rot: -0.05 },
-  { x: 3.7, z: -10.4, rot: 0.03 },
-  { x: 6.65, z: -10.4, rot: 0.07 },
+  { x: -8.061, z: -9.385, rot: -0.03 },
+  { x: 11.771, z: -9.729, rot: 0.06 },
+  { x: 1.251, z: -9.487, rot: -0.07 },
+  { x: 11.657, z: -7.304, rot: 0.04 },
+  { x: 8.249, z: -7.255, rot: -0.09 },
+  { x: 4.877, z: -7.323, rot: 0.1 },
+  { x: -1.751, z: -9.684, rot: -0.05 },
+  { x: 4.877, z: -9.676, rot: 0.03 },
+  { x: 8.29, z: -9.753, rot: 0.07 },
 ];
 
 /* ------------------------------------------------------ tekstur kursi M */

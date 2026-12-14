@@ -1,5 +1,8 @@
 node_modules/
 dist/
+
+# gambar cek lokal (tangkapan layar preview) tidak ikut repo
+/*.png
 .vite/
 .vercel/
 .env*

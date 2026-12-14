@@ -36,8 +36,8 @@ function sinkTrunk(tree, amount) {
 }
 
 /**
- * Satu pohon ber-EZ-Tree + LOD (kartu daun saat jauh), di dalam grup yang
- * dipakai untuk drag/geser. Ukuran luar tinggi & lebar tajuk dijaga sama
+ * Satu pohon ber-EZ-Tree + LOD (kartu daun saat jauh). Grupnya dipatok di
+ * tempat (tidak bisa diseret). Ukuran luar tinggi & lebar tajuk dijaga sama
  * dengan pohon lama (tinggi 6,6–9,0 m kali spot.s).
  */
 export function makeTreeGroup(mats, spot, rnd) {
@@ -46,7 +46,8 @@ export function makeTreeGroup(mats, spot, rnd) {
   g.scale.setScalar(spot.s);
   g.rotation.y = spot.r;
   g.name = 'tree';
-  g.userData.draggable = true;
+  // pohon dipatok di tempat: tidak ikut daftar objek yang bisa diseret
+  g.userData.kind = 'tree';
 
   const targetH = 6.6 + rnd() * 2.4;
   const presetName = PRESETS[Math.floor(rnd() * PRESETS.length)];
@@ -154,7 +155,8 @@ export function makeBushGroup(mats, x, z, radius, rnd) {
   g.position.set(x, 0, z);
   g.rotation.y = rnd() * Math.PI * 2;
   g.name = 'bush';
-  g.userData.draggable = true;
+  g.userData.kind = 'bush';
+  g.userData.draggable = true; // semak tetap bisa digeser
   g.userData.radius = radius;
 
   const targetH = Math.max(0.5, radius * 0.95);

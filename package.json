@@ -1,9 +1,13 @@
 {
-  "name": "kopi-sudut-l",
+  "name": "coffehub-design",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Preview 3D lokal kontainer coffeeshop berdenah L (Vite + three.js)",
+  "description": "Preview 3D kios kopi kontainer CoffeHub (Vite + three.js)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hklalfian/coffehubdesign.git"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
