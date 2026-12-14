@@ -203,86 +203,18 @@ function addCylinder(parent, material, rTop, rBottom, h, x, y, z, seg = 14) {
 }
 
 /**
- * Peralatan bar di atas counter S6: mesin espresso dua group head, grinder,
- * tumpukan cangkir, dan tiga botol sirup. Kecil dan murah, tapi dari arah
- * pandang bar langsung terbaca sebagai "bar kopi yang dipakai".
+ * Peralatan bar di atas counter S6: grinder, tumpukan cangkir, tiga botol
+ * sirup, pitcher susu, knock box, dan timbangan. Semuanya dirapatkan ke ujung
+ * counter dekat kulkas, berjajar di setengah luar meja. Mesin espresso besar
+ * di counter luar sudah dihapus; tinggal mesin di stasiun barista dalam.
  */
 function buildBarEquipment(parent, mats, x, zStart, topY) {
   const g = new THREE.Group();
   g.name = 'bar-equipment';
   parent.add(g);
 
-  /* --- mesin espresso dua group (menghadap keluar, -x) --- */
-  const zm = zStart - 0.65;
-  // kaki karet + alas mesin
-  for (const dx of [-0.15, 0.15]) {
-    for (const dz of [-0.24, 0.24]) {
-      addCylinder(g, mats.holo, 0.013, 0.013, 0.03, x + dx, topY + 0.015, zm + dz, 10);
-    }
-  }
-  addRounded(g, mats.steel, 0.40, 0.05, 0.56, x, topY + 0.055, zm, 0.018);
-  // badan: sudut tumpul, panel depan stainless, tutup atas
-  addRounded(g, mats.machine, 0.38, 0.26, 0.54, x, topY + 0.21, zm, 0.045);
-  addRounded(g, mats.steel, 0.03, 0.22, 0.50, x - 0.185, topY + 0.21, zm, 0.012);
-  addRounded(g, mats.steel, 0.40, 0.025, 0.56, x, topY + 0.352, zm, 0.01);
-  // rel cangkir di atas mesin (pemanas)
-  for (const dx of [-0.15, 0.15]) {
-    const rail = addCylinder(g, mats.steel, 0.006, 0.006, 0.5, x + dx, topY + 0.4, zm, 8);
-    rail.rotation.x = Math.PI / 2;
-  }
-
-  for (const dz of [-0.14, 0.14]) {
-    // group head menggantung di muka mesin, ring shower, dan gagang portafilter
-    addCylinder(g, mats.steel, 0.045, 0.045, 0.09, x - 0.19, topY + 0.075, zm + dz, 18);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.006, 8, 20), mats.steel);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(x - 0.19, topY + 0.028, zm + dz);
-    g.add(ring);
-    const handle = addCylinder(g, mats.counterBody, 0.011, 0.011, 0.13, x - 0.28, topY + 0.075, zm + dz, 10);
-    handle.rotation.z = Math.PI / 2;
-  }
-
-  // nampan tetes + kisi-kisi
-  addRounded(g, mats.steel, 0.30, 0.022, 0.50, x - 0.04, topY + 0.011, zm, 0.008);
-  for (let i = 0; i < 5; i++) {
-    addBox(g, mats.holo, 0.28, 0.006, 0.012, x - 0.04, topY + 0.024, zm + (i - 2) * 0.09);
-  }
-
-  // steam wand (batang miring) + kenop
-  addRod(
-    g,
-    mats.steel,
-    new THREE.Vector3(x - 0.13, topY + 0.31, zm - 0.23),
-    new THREE.Vector3(x - 0.19, topY + 0.04, zm - 0.29),
-    0.009,
-  );
-  const wandKnob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10), mats.holo);
-  wandKnob.position.set(x - 0.13, topY + 0.32, zm - 0.23);
-  g.add(wandKnob);
-
-  // pressure gauge + dua kenop uap di panel depan
-  const gauge = addCylinder(g, mats.steel, 0.032, 0.032, 0.014, x - 0.2, topY + 0.26, zm + 0.17, 16);
-  gauge.rotation.z = Math.PI / 2;
-  const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.005, 8, 20), mats.holo);
-  bezel.rotation.y = Math.PI / 2;
-  bezel.position.set(x - 0.208, topY + 0.26, zm + 0.17);
-  g.add(bezel);
-  for (const dz of [-0.06, 0.06]) {
-    const knob = addCylinder(g, mats.holo, 0.014, 0.014, 0.022, x - 0.2, topY + 0.16, zm + dz, 12);
-    knob.rotation.z = Math.PI / 2;
-  }
-  // plat merek kecil di panel atas
-  addBox(g, mats.accent, 0.006, 0.03, 0.16, x - 0.202, topY + 0.3, zm);
-
-  // cangkir di atas mesin (pemanas)
-  for (const dz of [-0.1, 0, 0.1]) {
-    for (let i = 0; i < 2; i++) {
-      addCylinder(g, mats.cup, 0.042, 0.034, 0.062, x + 0.06, topY + 0.4 + i * 0.066, zm + dz, 14);
-    }
-  }
-
   /* --- grinder --- */
-  const zg = zStart - 1.55;
+  const zg = zStart - 0.44;
   addRounded(g, mats.steel, 0.20, 0.03, 0.22, x, topY + 0.015, zg, 0.01);
   addRounded(g, mats.machine, 0.18, 0.26, 0.20, x, topY + 0.16, zg, 0.035);
   addCylinder(g, mats.glass, 0.1, 0.045, 0.16, x, topY + 0.37, zg, 18);
@@ -293,7 +225,7 @@ function buildBarEquipment(parent, mats, x, zStart, topY) {
   dial.rotation.z = Math.PI / 2;
 
   /* --- tumpukan cangkir siap pakai --- */
-  const zc = zStart - 2.1;
+  const zc = zStart - 0.86;
   for (const dx of [-0.1, 0.02, 0.14]) {
     for (let i = 0; i < 4; i++) {
       addCylinder(g, mats.cup, 0.046, 0.037, 0.068, x + dx, topY + 0.036 + i * 0.072, zc, 14);
@@ -301,7 +233,7 @@ function buildBarEquipment(parent, mats, x, zStart, topY) {
   }
 
   /* --- botol sirup dengan pompa --- */
-  const zs = zStart - 2.62;
+  const zs = zStart - 1.16;
   for (const dz of [0, 0.14, 0.28]) {
     addCylinder(g, mats.accent, 0.033, 0.036, 0.19, x + 0.1, topY + 0.095, zs - dz, 14);
     addCylinder(g, mats.counterBody, 0.014, 0.014, 0.07, x + 0.1, topY + 0.225, zs - dz, 10);
@@ -309,11 +241,11 @@ function buildBarEquipment(parent, mats, x, zStart, topY) {
   }
 
   /* --- pitcher susu, knock box, dan timbangan kecil --- */
-  addCylinder(g, mats.steel, 0.048, 0.04, 0.11, x + 0.12, topY + 0.055, zm + 0.42, 16);
-  addRounded(g, mats.counterBody, 0.16, 0.11, 0.2, x + 0.1, topY + 0.055, zStart - 2.35, 0.02);
-  const knockBar = addCylinder(g, mats.holo, 0.012, 0.012, 0.18, x + 0.1, topY + 0.115, zStart - 2.35, 10);
+  addCylinder(g, mats.steel, 0.048, 0.04, 0.11, x + 0.12, topY + 0.055, zStart - 0.65, 16);
+  addRounded(g, mats.counterBody, 0.16, 0.11, 0.2, x - 0.04, topY + 0.055, zStart - 1.55, 0.02);
+  const knockBar = addCylinder(g, mats.holo, 0.012, 0.012, 0.18, x - 0.04, topY + 0.115, zStart - 1.55, 10);
   knockBar.rotation.x = Math.PI / 2;
-  addRounded(g, mats.holo, 0.12, 0.02, 0.12, x + 0.02, topY + 0.01, zStart - 0.25, 0.006);
+  addRounded(g, mats.holo, 0.12, 0.02, 0.12, x + 0.02, topY + 0.01, zStart - 0.18, 0.006);
 }
 
 /* ---------------------------------------------------------------- dinding */
@@ -997,8 +929,9 @@ function buildInterior(parent, p, mats, t) {
   // engsel tipis di tepi dalam (menempel dinding), bukan penopang
   addBox(parent, mats.holo, 0.04, 0.07, bar6Len + 0.02, -0.02, outTopY - 0.005, bar6Zc);
 
-  // --- peralatan bar (mesin espresso, grinder, cangkir, sirup)
-  buildBarEquipment(parent, mats, 0.25, bar6Z0, y0 + bar6BodyH + 0.05);
+  // --- peralatan bar (grinder, cangkir, sirup) di setengah luar meja,
+  // dirapatkan ke ujung counter yang bersebelahan dengan kulkas
+  buildBarEquipment(parent, mats, 0.02, bar6Z0, y0 + bar6BodyH + 0.05);
 
   // --- lampu isi ruangan tanpa kanal lampu panjang di dinding
   // Titik cahayanya tetap di posisi lama supaya ruang bar tidak gelap.
