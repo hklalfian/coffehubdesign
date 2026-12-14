@@ -213,17 +213,6 @@ function buildBarEquipment(parent, mats, x, zStart, topY) {
   g.name = 'bar-equipment';
   parent.add(g);
 
-  /* --- grinder --- */
-  const zg = zStart - 0.44;
-  addRounded(g, mats.steel, 0.20, 0.03, 0.22, x, topY + 0.015, zg, 0.01);
-  addRounded(g, mats.machine, 0.18, 0.26, 0.20, x, topY + 0.16, zg, 0.035);
-  addCylinder(g, mats.glass, 0.1, 0.045, 0.16, x, topY + 0.37, zg, 18);
-  addCylinder(g, mats.holo, 0.105, 0.105, 0.012, x, topY + 0.455, zg, 18);
-  addRounded(g, mats.steel, 0.09, 0.05, 0.07, x - 0.1, topY + 0.17, zg, 0.012);
-  addCylinder(g, mats.holo, 0.036, 0.036, 0.06, x - 0.15, topY + 0.06, zg, 14);
-  const dial = addCylinder(g, mats.accent, 0.028, 0.028, 0.014, x - 0.092, topY + 0.24, zg, 14);
-  dial.rotation.z = Math.PI / 2;
-
   /* --- tumpukan cangkir siap pakai --- */
   const zc = zStart - 0.86;
   for (const dx of [-0.1, 0.02, 0.14]) {
