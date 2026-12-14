@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildChannelSign } from './sign.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeTreeGroup, makeBushGroup } from './tree.js';
 import { POST_SPOTS } from './stringlights.js';
@@ -566,7 +567,9 @@ function buildDrainPipes(mats) {
 /**
  * Dinding beton rendah 65 cm: badan beton + tutup atas yang sedikit menonjol.
  * Panjangnya diambil dari jarak kedua pohon, jadi ujung dinding masuk ke
- * batang pohon kiri dan kanan.
+ * batang pohon kiri dan kanan. Di muka jalan dipasang wordmark CoffeeHub.
+ * (huruf diambil dari berkas logo, jadi fontnya sama dengan papan nama kios)
+ * dan dua lampu dinding.
  */
 function buildGardenWall(mats) {
   const { height, thickness, capThickness, capOverhang } = GARDEN_WALL;
@@ -574,6 +577,7 @@ function buildGardenWall(mats) {
   const g = new THREE.Group();
   g.name = 'garden-wall';
   const bodyH = height - capThickness;
+  const faceZ = cz + thickness / 2; // muka dinding ke arah jalan
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(length, bodyH, thickness), mats.curb);
   body.position.set(cx, bodyH / 2, cz);
@@ -592,7 +596,78 @@ function buildGardenWall(mats) {
   cap.receiveShadow = true;
   g.add(cap);
 
-  return g;
+  // --- wordmark huruf timbul, font sama dengan papan nama fasad kios
+  const signW = Math.min(2.1, length * 0.42);
+  const signage = buildChannelSign({
+    width: signW,
+    height: 0.38,
+    depth: 0.05,
+    faceMat: mats.signFace,
+    frameMat: mats.signFrame,
+    backMat: mats.signBack,
+  });
+  signage.name = 'garden-wall-sign';
+  signage.position.set(cx, 0.11, faceZ + 0.026);
+  signage.rotation.y = 0; // huruf menghadap jalan (+z), bukan ke kios
+  g.add(signage);
+
+  // --- dua lampu dinding di kiri-kanan tulisan, menghadap jalan
+  const lights = [];
+  const shadeMat = mats.holo.clone();
+  shadeMat.side = THREE.DoubleSide;
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfff2da,
+    emissive: 0xffcd8a,
+    emissiveIntensity: 0.15,
+    roughness: 0.5,
+    metalness: 0,
+  });
+
+  // jarak lampu: di luar ujung tulisan, tetapi masih di dalam dinding
+  const lampDx = signW / 2 + 0.24;
+  for (const dx of [-lampDx, lampDx]) {
+    const lamp = new THREE.Group();
+    lamp.name = 'garden-wall-lamp';
+    lamp.position.set(cx + dx, 0.46, faceZ);
+    lamp.rotation.y = 0; // kap lampu menjulur ke arah jalan
+    g.add(lamp);
+
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.018), mats.holo);
+    plate.position.z = 0.009;
+    plate.castShadow = true;
+    lamp.add(plate);
+
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.13), mats.holo);
+    arm.position.set(0, 0.03, 0.075);
+    arm.castShadow = true;
+    lamp.add(arm);
+
+    // kap lampu: kerucut pembuka ke bawah, dengan bohlam hangat di dalamnya
+    const shade = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.042, 0.075, 0.075, 18, 1, true),
+      shadeMat,
+    );
+    shade.position.set(0, 0.005, 0.14);
+    shade.castShadow = true;
+    lamp.add(shade);
+
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), bulbMat);
+    bulb.position.set(0, -0.03, 0.14);
+    lamp.add(bulb);
+
+    const light = new THREE.PointLight(0xffc489, 0, 3.4, 2);
+    light.position.set(0, -0.05, 0.16);
+    lamp.add(light);
+    lights.push(light);
+  }
+
+  const setNight = (night) => {
+    bulbMat.emissiveIntensity = 0.15 + 2.0 * night;
+    for (const light of lights) light.intensity = 2.6 * night;
+  };
+  setNight(0);
+
+  return { group: g, setNight };
 }
 
 /* --------------------------------------------------------------- modul */
@@ -666,7 +741,8 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
   group.add(buildRoad(mats));
 
   // dinding beton rendah di halaman depan, dari pohon samping kios ke kiri
-  group.add(buildGardenWall(mats));
+  const gardenWall = buildGardenWall(mats);
+  group.add(gardenWall.group);
 
   // parit pinggir jalan + perpipaan buangan dari kios ke parit
   group.add(buildDrain(mats));
@@ -938,5 +1014,13 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
     }
   }
 
-  return { group, update, updateWind, updateLod, trees, bushes };
+  return {
+    group,
+    update,
+    updateWind,
+    updateLod,
+    trees,
+    bushes,
+    setNight: (night) => gardenWall.setNight(night),
+  };
 }
