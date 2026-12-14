@@ -9,6 +9,7 @@ import { buildModel } from './geometry.js';
 import { createUI } from './ui.js';
 import { createLandscape } from './landscape.js';
 import { createCampingArea } from './seating.js';
+import { createStringLights } from './stringlights.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createPipeline } from './pipeline.js';
 import { createPlacement, createCameraRig } from './interaction.js';
@@ -71,6 +72,10 @@ scene.add(landscape.group);
 // meja + kursi camping di halaman depan dan belakang kios
 const camping = createCampingArea();
 scene.add(camping);
+
+// tiang lampu tali + kabel lampu kuning yang melintang di atas area duduk
+const stringLights = createStringLights(materials);
+scene.add(stringLights.group);
 
 // atmosfer: pendar matahari/bulan, debu senja, kunang-kunang, uplight pohon
 const atmosphere = createAtmosphere(scene, {
@@ -582,6 +587,7 @@ function animate(now) {
   landscape.updateLod(camera.position);
   env.update(dt);
   atmosphere.update(dt, env.night, env.sunDir);
+  stringLights.setNight(env.night);
   hotspots.update();
   applyGrade(dt);
   gradePass.uniforms.uTime.value = now * 0.001;

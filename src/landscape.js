@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeTreeGroup, makeBushGroup } from './tree.js';
+import { POST_SPOTS } from './stringlights.js';
 
 /**
  * Lanskap: rumput, pohon bercabang dengan kartu daun instanced, semak, dan
@@ -498,6 +499,8 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
     if (z > ROAD_CLEAR.z0 - 0.95 && z < ROAD_CLEAR.z1 + 0.95) return true;
     // jangan tanam semak menembus dinding beton rendah
     if (distanceToGardenWall(x, z) < 1.15) return true;
+    // beri ruang di kaki tiang lampu tali
+    if (POST_SPOTS.some((p) => Math.hypot(x - p.x, z - p.z) < 1.2)) return true;
     if (inBushBusy(x, z)) return true;
     for (const s of bushSpots) if (Math.hypot(x - s.x, z - s.z) < 1.6) return true;
     return false;
@@ -623,6 +626,7 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
       const clearSpot = (nx, nz) =>
         !nearFootprint(poly, nx, nz, manual ? 0.35 : 1.1) &&
         distanceToGardenWall(nx, nz) > reach + GAP &&
+        !POST_SPOTS.some((p) => Math.hypot(nx - p.x, nz - p.z) < reach + 0.45) &&
         (manual ||
           (!inBushBusy(nx, nz) &&
             !(nz > ROAD_CLEAR.z0 - 0.95 && nz < ROAD_CLEAR.z1 + 0.95))) &&

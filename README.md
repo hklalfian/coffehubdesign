@@ -30,6 +30,7 @@ npm run preview  # cek hasil build
 | `landscape.js` | Pohon tetap, semak, rumput, jalan, dan pengecekan tabrakan |
 | `tree.js` | Pembuat pohon/semak EZ-Tree |
 | `seating.js` | Meja lipat + kursi Kermit (22 pair) |
+| `stringlights.js` | Tiang lampu tali + kabel lampu kuning di atas area duduk |
 | `layout.js` | Susunan default semak |
 | `interaction.js` | Seret objek, simpan posisi, kamera WASD |
 | `tour.js`, `hotspots.js` | Tur sinematik dan titik info |
