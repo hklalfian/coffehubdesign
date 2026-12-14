@@ -1157,58 +1157,140 @@ function buildKitchen(parent, p, mats) {
   const cx0 = t + 0.5;
   const cx1 = c - t - 0.03;
   const cw = (cx0 + cx1) / 2;
+  const counterW = cx1 - cx0 - 0.04;
 
-  addBox(parent, mats.counterBody, cx1 - cx0 - 0.04, bodyH, 0.44, cw, y0 + bodyH / 2, zW + 0.23);
-  addBox(parent, mats.steel, cx1 - cx0, 0.05, 0.52, cw, topY - 0.025, zW + 0.26);
+  // badan counter stainless dengan sudut tumpul (bukan kotak tajam)
+  addRounded(parent, mats.counterBody, counterW, bodyH, 0.44, cw, y0 + bodyH / 2, zW + 0.23, 0.025);
+  // muka depan: panel stainless dengan lis tipis
+  addRounded(parent, mats.steel, counterW - 0.02, bodyH - 0.06, 0.012, cw, y0 + bodyH / 2, zW + 0.455, 0.01);
+  // meja atas stainless
+  addRounded(parent, mats.counterTop, counterW + 0.02, 0.04, 0.52, cw, topY - 0.02, zW + 0.26, 0.012);
+  // lis depan meja atas
+  addBox(parent, mats.holo, counterW + 0.02, 0.015, 0.012, cw, topY - 0.05, zW + 0.52);
 
-  // bak cuci + kran
-  const sx = cx0 + 0.19;
-  const sz = zW + 0.28;
-  addBox(parent, mats.holo, 0.32, 0.01, 0.28, sx, topY + 0.003, sz);
-  for (const dz of [-1, 1]) {
-    addBox(parent, mats.steel, 0.38, 0.02, 0.02, sx, topY + 0.014, sz + dz * 0.15);
-  }
-  for (const dx of [-1, 1]) {
-    addBox(parent, mats.steel, 0.02, 0.02, 0.32, sx + dx * 0.18, topY + 0.014, sz);
-  }
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.30, 10), mats.steel);
-  stem.position.set(sx, topY + 0.15, zW + 0.10);
-  parent.add(stem);
-  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.20, 10), mats.steel);
-  spout.rotation.x = Math.PI / 2;
-  spout.position.set(sx, topY + 0.30, zW + 0.19);
-  parent.add(spout);
-
-  // kompor + panci + wajan
-  const hx = cx1 - 0.26;
+  // --- kompor gas 4 tungku di sisi kanan counter ---
+  const hx = cx1 - 0.34;
   const hz = zW + 0.27;
-  addBox(parent, mats.holo, 0.42, 0.01, 0.44, hx, topY + 0.005, hz);
-  for (const dx of [-0.10, 0.10]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.008, 8, 24), mats.steel);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(hx + dx, topY + 0.014, hz);
+  const cookW = 0.52;
+  const cookD = 0.46;
+  // badan kompor stainless
+  addRounded(parent, mats.steel, cookW, 0.06, cookD, hx, topY + 0.03, hz, 0.015);
+  // grate besi di atas kompor
+  for (const dz of [-0.13, 0.13]) {
+    addBox(parent, mats.holo, cookW - 0.06, 0.008, 0.014, hx, topY + 0.065, hz + dz);
+  }
+  for (const dx of [-0.17, 0.17]) {
+    addBox(parent, mats.holo, 0.014, 0.008, cookD - 0.06, hx + dx, topY + 0.065, hz);
+  }
+  // 4 burner: ring luar + ring dalam + tutup tengah
+  for (const dx of [-0.17, 0.17]) {
+    for (const dz of [-0.13, 0.13]) {
+      const outer = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.009, 8, 24), mats.holo);
+      outer.rotation.x = -Math.PI / 2;
+      outer.position.set(hx + dx, topY + 0.072, hz + dz);
+      parent.add(outer);
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.007, 8, 20), mats.steel);
+      inner.rotation.x = -Math.PI / 2;
+      inner.position.set(hx + dx, topY + 0.072, hz + dz);
+      parent.add(inner);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 12), mats.holo);
+      cap.position.set(hx + dx, topY + 0.078, hz + dz);
+      parent.add(cap);
+    }
+  }
+  // kenop kompor di muka (4 kenop bulat + 1 kenop oven)
+  for (let i = 0; i < 4; i++) {
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.022, 16), mats.holo);
+    knob.rotation.x = Math.PI / 2;
+    knob.position.set(hx - 0.2 + i * 0.13, topY - 0.02, zW + 0.5);
+    parent.add(knob);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.004, 8, 16), mats.steel);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(hx - 0.2 + i * 0.13, topY - 0.02, zW + 0.5);
     parent.add(ring);
   }
+  // panci + wajan di atas kompor
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.09, 0.13, 20), mats.steel);
-  pot.position.set(hx - 0.10, topY + 0.08, hz);
+  pot.position.set(hx - 0.17, topY + 0.14, hz - 0.13);
   parent.add(pot);
   const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.103, 0.103, 0.012, 20), mats.holo);
-  lid.position.set(hx - 0.10, topY + 0.15, hz);
+  lid.position.set(hx - 0.17, topY + 0.21, hz - 0.13);
   parent.add(lid);
   const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.045, 20), mats.holo);
-  pan.position.set(hx + 0.12, topY + 0.03, hz);
+  pan.position.set(hx + 0.17, topY + 0.09, hz + 0.13);
   parent.add(pan);
+  const panHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 8), mats.steel);
+  panHandle.rotation.z = Math.PI / 2;
+  panHandle.position.set(hx + 0.27, topY + 0.09, hz + 0.13);
+  parent.add(panHandle);
 
-  // hood + cerobong + panel belakang kompor
-  addBox(parent, mats.steel, 0.52, 0.13, 0.46, hx, topY + 0.53, zW + 0.25);
-  addBox(parent, mats.steel, 0.20, 0.32, 0.20, hx, topY + 0.75, zW + 0.25);
-  addBox(parent, mats.steel, 0.56, 0.46, 0.012, hx, topY + 0.28, zW + 0.012);
+  // --- oven di bawah kompor ---
+  const ovenW = cookW + 0.02;
+  const ovenH = 0.52;
+  const ovenTop = y0 + ovenH;
+  addRounded(parent, mats.steel, ovenW, ovenH, cookD + 0.02, hx, y0 + ovenH / 2, hz, 0.015);
+  // pintu oven dengan jendela kaca
+  addRounded(parent, mats.glass, ovenW - 0.08, ovenH - 0.12, 0.012, hx, y0 + ovenH / 2 - 0.02, zW + 0.53, 0.008);
+  // bingkai pintu oven
+  for (const dz of [-1, 1]) {
+    addBox(parent, mats.holo, ovenW - 0.06, 0.018, 0.012, hx, y0 + (dz > 0 ? ovenH - 0.08 : 0.08), zW + 0.525);
+  }
+  for (const dx of [-1, 1]) {
+    addBox(parent, mats.holo, 0.018, ovenH - 0.12, 0.012, hx + dx * (ovenW / 2 - 0.04), y0 + ovenH / 2 - 0.02, zW + 0.525);
+  }
+  // gagang pintu oven (batang horizontal)
+  const ovenHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, ovenW - 0.12, 12), mats.holo);
+  ovenHandle.rotation.z = Math.PI / 2;
+  ovenHandle.position.set(hx, y0 + ovenH - 0.1, zW + 0.56);
+  parent.add(ovenHandle);
+  // kenop oven di muka
+  const ovenKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 14), mats.holo);
+  ovenKnob.rotation.x = Math.PI / 2;
+  ovenKnob.position.set(hx + 0.16, y0 + ovenH - 0.06, zW + 0.5);
+  parent.add(ovenKnob);
 
-  // kulkas bawah counter + gagang (di bawah bak cuci)
-  addBox(parent, mats.steel, 0.36, 0.6, 0.012, sx + 0.02, y0 + 0.42, zW + 0.456);
-  const fridgeHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.26, 8), mats.holo);
-  fridgeHandle.position.set(sx + 0.20, y0 + 0.42, zW + 0.48);
+  // --- kulkas bawah counter di sisi kiri (pengganti bak cuci) ---
+  const fx = cx0 + 0.22;
+  const fridgeW = 0.42;
+  const fridgeH = bodyH;
+  addRounded(parent, mats.steel, fridgeW, fridgeH, 0.44, fx, y0 + fridgeH / 2, zW + 0.23, 0.02);
+  // pintu kulkas dengan gagang vertikal
+  addBox(parent, mats.holo, 0.012, fridgeH - 0.1, fridgeW - 0.04, fx + fridgeW / 2 + 0.006, y0 + fridgeH / 2, zW + 0.44);
+  const fridgeHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.26, 8), mats.holo);
+  fridgeHandle.position.set(fx + fridgeW / 2 + 0.02, y0 + fridgeH / 2, zW + 0.44);
   parent.add(fridgeHandle);
+  // garis pemisah pintu kulkas (freezer atas)
+  addBox(parent, mats.holo, 0.012, 0.012, fridgeW - 0.08, fx + fridgeW / 2 + 0.006, y0 + fridgeH - 0.14, zW + 0.44);
+
+  // --- prep area: talenan + pisau + mangkuk di sisi kiri counter ---
+  const px = (cx0 + hx) / 2 - 0.1;
+  const pz = zW + 0.24;
+  addBox(parent, mats.board, 0.3, 0.012, 0.22, px, topY + 0.006, pz);
+  // pisau
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.006, 0.16), mats.steel);
+  blade.position.set(px + 0.05, topY + 0.018, pz);
+  blade.rotation.y = 0.4;
+  parent.add(blade);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.09, 8), mats.counterBody);
+  handle.rotation.z = Math.PI / 2;
+  handle.position.set(px + 0.14, topY + 0.018, pz);
+  parent.add(handle);
+  // mangkuk
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.05, 16), mats.cup);
+  bowl.position.set(px - 0.06, topY + 0.03, pz + 0.0);
+  parent.add(bowl);
+
+  // --- range hood di atas kompor ---
+  addRounded(parent, mats.steel, cookW + 0.1, 0.12, cookD + 0.08, hx, topY + 0.5, hz, 0.015);
+  // cerobong ke atas
+  addBox(parent, mats.steel, 0.20, 0.32, 0.20, hx, topY + 0.72, hz);
+  // lampu di bawah hood
+  const hoodLight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.01, 0.08), mats.bulb);
+  hoodLight.position.set(hx, topY + 0.44, hz);
+  parent.add(hoodLight);
+
+  // panel belakang kompor (backsplash)
+  addBox(parent, mats.steel, counterW + 0.04, 0.46, 0.012, cw, topY + 0.23, zW + 0.012);
 
   // papan zona di muka counter bar, ujung kiri
   addPlate(parent, mats.zonePlate('DAPUR'), 0.34, 0.13, t - 0.006, 0.72, -5.06, -Math.PI / 2);
