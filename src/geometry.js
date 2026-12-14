@@ -873,6 +873,7 @@ export function buildModel(rawParams, mats) {
   buildPartition(group, p, mats);
   buildKitchen(group, p, mats);
   buildBarista(group, p, mats);
+  buildBarScreens(group, p, mats);
   buildCashier(group, p, mats);
   buildFridge(group, mats);
   buildPpob(group, p, mats);
@@ -1271,6 +1272,211 @@ function buildBarista(parent, p, mats) {
 
   // papan zona di bawah mesin (papan kapur fasad ada di z = -2,75)
   addPlate(parent, mats.zonePlate('BAR'), 0.34, 0.13, t - 0.006, 0.72, mz + 0.02, -Math.PI / 2);
+}
+
+/**
+ * Papan menu digital di dinding belakang bar (sisi dalam S4). Empat layar
+ * menggantung di baris atas, sedikit menunduk supaya nyaman dilihat, dan
+ * memperlihatkan menu serta iklan minuman andalan.
+ */
+const BAR_SCREENS = [
+  { z: -1.85, w: 0.54, board: 0 },
+  { z: -3.46, w: 0.52, board: 1 },
+  { z: -4.06, w: 0.52, board: 2 },
+  { z: -4.66, w: 0.52, board: 3 },
+];
+
+const SCREEN_BOARDS = [
+  {
+    label: 'MENU',
+    title: 'Kopi Harian',
+    items: [
+      ['Es Kopi Susu', '18K'],
+      ['Americano', '15K'],
+      ['Kopi Tubruk', '12K'],
+    ],
+  },
+  {
+    label: 'BEST SELLER',
+    title: 'Signature',
+    items: [
+      ['Kopi Gula Aren', '20K'],
+      ['Caramel Latte', '22K'],
+      ['Matcha Latte', '23K'],
+    ],
+  },
+  {
+    label: 'PROMO HARI INI',
+    title: 'Paket Hemat',
+    items: [
+      ['Kopi + Croissant', '25K'],
+      ['Kopi + Donat', '22K'],
+      ['2 Es Kopi Susu', '30K'],
+    ],
+  },
+  {
+    label: 'ICE SERIES',
+    title: 'Segar Dingin',
+    items: [
+      ['Es Kopi Pandan', '21K'],
+      ['Cold Brew', '20K'],
+      ['Es Cokelat', '19K'],
+    ],
+  },
+];
+
+/** Lukis satu papan menu digital (latar gelap hangat, garis emas, cangkir). */
+function screenCanvas(board) {
+  const W = 640;
+  const H = 360;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#1a1512');
+  bg.addColorStop(0.55, '#120e0c');
+  bg.addColorStop(1, '#0b0908');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W * 0.76, H * 0.18, 8, W * 0.76, H * 0.18, 280);
+  glow.addColorStop(0, 'rgba(255,182,92,0.24)');
+  glow.addColorStop(1, 'rgba(255,182,92,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(216,176,113,0.5)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(16, 16, W - 32, H - 32);
+
+  // label kecil di atas
+  ctx.fillStyle = '#d8b071';
+  ctx.font = '600 19px Arial, sans-serif';
+  ctx.fillText(board.label, 44, 62);
+
+  // judul serif
+  ctx.fillStyle = '#f6ecd9';
+  ctx.font = 'italic 600 40px Georgia, serif';
+  ctx.fillText(board.title, 44, 108);
+
+  // garis emas pendek di bawah judul
+  ctx.strokeStyle = 'rgba(216,176,113,0.75)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(46, 122);
+  ctx.lineTo(146, 122);
+  ctx.stroke();
+
+  // daftar menu + harga
+  let y = 172;
+  for (const [name, price] of board.items) {
+    ctx.font = '500 23px Georgia, serif';
+    ctx.fillStyle = '#efe2cd';
+    ctx.fillText(name, 44, y);
+    ctx.font = '600 22px Arial, sans-serif';
+    ctx.fillStyle = '#f0bf74';
+    ctx.textAlign = 'right';
+    ctx.fillText(price, 386, y);
+    ctx.textAlign = 'left';
+
+    const nameW = 44 + ctx.measureText(name).width + 14;
+    ctx.fillStyle = 'rgba(216,176,113,0.35)';
+    for (let x = nameW; x < 330; x += 9) ctx.fillRect(x, y - 5, 2.5, 2.5);
+    y += 54;
+  }
+
+  // cangkir: cincin emas + kopi + uap
+  const cx = 512;
+  const cy = 196;
+  ctx.strokeStyle = 'rgba(216,176,113,0.85)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 74, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(216,176,113,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#f6ecd9';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(cx - 34, cy - 8, 60, 42, 9);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx + 34, cy + 12, 15, -Math.PI / 2, Math.PI / 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - 30, cy + 22);
+  ctx.lineTo(cx + 26, cy + 22);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(246,236,217,0.75)';
+  ctx.lineWidth = 3;
+  for (const dx of [-8, 6]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx, cy - 20);
+    ctx.bezierCurveTo(cx + dx - 10, cy - 32, cx + dx + 10, cy - 42, cx + dx, cy - 54);
+    ctx.stroke();
+  }
+
+  // nama merek di bawah
+  ctx.fillStyle = 'rgba(246,236,217,0.75)';
+  ctx.font = 'italic 22px Georgia, serif';
+  ctx.fillText('CoffeeHub.', 44, H - 36);
+  ctx.fillStyle = 'rgba(216,176,113,0.6)';
+  ctx.font = '600 15px Arial, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('SEJAK 2024 · KOPI LOKAL', W - 44, H - 36);
+  ctx.textAlign = 'left';
+
+  return canvas;
+}
+
+function buildBarScreens(parent, p, mats) {
+  const wallX = p.sideWidth - p.wallThickness - 0.012; // muka dalam lapis kayu S4
+  const h = 0.3;
+  const tilt = 0.13; // menunduk sedikit ke arah bar
+  const yc = 1.7; // baris paling atas, di bawah plafon
+
+  BAR_SCREENS.forEach((board) => {
+    const g = new THREE.Group();
+    g.name = 'bar-screen';
+    g.position.set(wallX - 0.05, yc, board.z);
+    g.rotation.z = tilt;
+    parent.add(g);
+
+    // bezel hitam tipis
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.05, h + 0.05, board.w + 0.05), mats.holo);
+    frame.position.x = 0.006;
+    frame.castShadow = true;
+    g.add(frame);
+
+    // layar berpendar
+    const tex = new THREE.CanvasTexture(screenCanvas(SCREEN_BOARDS[board.board]));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.9,
+      roughness: 0.16,
+      metalness: 0.0,
+    });
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.012, h, board.w), mat);
+    screen.position.x = -0.026;
+    screen.name = 'bar-screen-panel';
+    screen.castShadow = false;
+    g.add(screen);
+
+    // dua lengan penopang ke dinding
+    for (const dz of [-board.w / 2 + 0.09, board.w / 2 - 0.09]) {
+      addBox(parent, mats.holo, 0.07, 0.028, 0.028, wallX - 0.028, yc + h / 2 - 0.03, board.z + dz);
+    }
+  });
 }
 
 /** Kasir: meja layanan di lengan utama (kanan), di bawah jendela bulat. */
