@@ -378,18 +378,21 @@ function buildRoad(mats) {
 }
 
 /**
- * Parit beton pinggir jalan: saluran terbuka 42 cm, dalam 42 cm, sejajar
- * trotoar. Di jalur pejalan dari trotoar ke kios dipasang tutup beton berslot
- * supaya tetap bisa dilalui.
+ * Parit beton pinggir jalan: saluran terbuka 42 cm, dalam 55 cm, sejajar
+ * trotoar. Dindingnya naik 6 cm di atas tanah sebagai bibir beton, dan dasar
+ * saluran berisi genangan air supaya terbaca sebagai parit sungguhan. Di jalur
+ * pejalan dari trotoar ke kios dipasang tutup beton berslot supaya tetap bisa
+ * dilalui.
  */
 const DRAIN = {
   x0: -26,
   x1: 26,
   z0: 2.54,
   z1: 2.96,
-  wall: 0.09,
-  depth: 0.42,
-  lip: 0.05, // bibir beton di atas tanah
+  wall: 0.07,
+  depth: 0.55,
+  lip: 0.06, // bibir beton di atas tanah
+  water: 0.18, // tebal genangan dari dasar saluran
   cover: { x0: -2.75, x1: 1.15 }, // tutup di jalur pejalan
 };
 
@@ -401,17 +404,19 @@ function buildDrain(mats) {
   const cx = (DRAIN.x0 + DRAIN.x1) / 2;
   const cz = (DRAIN.z0 + DRAIN.z1) / 2;
   const w = DRAIN.z1 - DRAIN.z0;
-  const top = DRAIN.lip;
+  const lip = DRAIN.lip;
   const bottom = -DRAIN.depth;
-  const wallH = top - bottom;
+  const wallH = lip - bottom;
+  const innerW = w - DRAIN.wall * 2;
 
-  // dasar saluran
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, w), mats.plinth);
+  // dasar saluran: beton cor, sedikit lebih gelap karena selalu basah
+  const floorTop = bottom + 0.1;
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, w), mats.curb);
   floor.position.set(cx, bottom + 0.05, cz);
   floor.receiveShadow = true;
   g.add(floor);
 
-  // dua dinding saluran, beton rapi
+  // dua dinding saluran, beton rapi sampai 6 cm di atas tanah
   const wallGeos = [];
   for (const z of [DRAIN.z0 + DRAIN.wall / 2, DRAIN.z1 - DRAIN.wall / 2]) {
     const geo = new THREE.BoxGeometry(len, wallH, DRAIN.wall);
@@ -424,29 +429,39 @@ function buildDrain(mats) {
   walls.receiveShadow = true;
   g.add(walls);
 
-  // genangan tipis di dasar saluran
+  // endapan lumpur tipis di dasar
+  const silt = new THREE.Mesh(
+    new THREE.BoxGeometry(len, 0.02, innerW - 0.02),
+    new THREE.MeshStandardMaterial({ color: 0x3a3730, roughness: 0.9, metalness: 0 }),
+  );
+  silt.position.set(cx, floorTop + 0.01, cz);
+  silt.receiveShadow = true;
+  g.add(silt);
+
+  // genangan air: memantulkan langit, jadi parit terlihat berisi
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x2c3a33,
-    roughness: 0.16,
-    metalness: 0.1,
+    color: 0x2c3b35,
+    roughness: 0.1,
+    metalness: 0.2,
     envMapIntensity: 1.2,
   });
-  const waterGeo = new THREE.PlaneGeometry(len, w - DRAIN.wall * 2 - 0.01);
+  const waterY = floorTop + DRAIN.water;
+  const waterGeo = new THREE.PlaneGeometry(len, innerW - 0.01);
   waterGeo.rotateX(-Math.PI / 2);
   const water = new THREE.Mesh(waterGeo, waterMat);
-  water.position.set(cx, bottom + 0.12, cz);
+  water.position.set(cx, waterY, cz);
   water.receiveShadow = true;
   g.add(water);
 
-  // tutup beton berslot di jalur pejalan
+  // tutup beton berslot di jalur pejalan, rata dengan bibir parit
   const coverLen = DRAIN.cover.x1 - DRAIN.cover.x0;
   const slots = 5;
   const gap = 0.05;
   const lidW = (coverLen - gap * (slots - 1)) / slots;
   for (let i = 0; i < slots; i++) {
     const x = DRAIN.cover.x0 + lidW / 2 + i * (lidW + gap);
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(lidW, 0.07, w + 0.04), mats.plinth);
-    lid.position.set(x, top + 0.035, cz);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(lidW, 0.06, w + 0.03), mats.plinth);
+    lid.position.set(x, lip + 0.03, cz);
     lid.castShadow = true;
     lid.receiveShadow = true;
     g.add(lid);
@@ -500,8 +515,8 @@ function buildDrainPipes(mats) {
   });
 
   const zIn = -0.2; // mulai di bawah lantai kontainer, jadi tidak terlihat
-  const zOut = DRAIN_STEP.z1 - 0.15; // turun di dalam pijakan, tepat di bibir saluran
-  const waterY = -DRAIN.depth + 0.14;
+  const zOut = DRAIN_STEP.z1 - 0.02; // turun di dalam saluran, di bawah bibir pijakan
+  const waterY = -DRAIN.depth + 0.1 + DRAIN.water - 0.06; // ujung tercelup air
 
   // pijakan beton: menutup kedua pipa, jadi permukaannya bersih
   const stepW = DRAIN_STEP.x1 - DRAIN_STEP.x0;
@@ -541,14 +556,8 @@ function buildDrainPipes(mats) {
 
     // jalur datar di atas tanah, seluruhnya di bawah pijakan
     addPipe(g, pvc, V(pipe.y, zIn), V(pipe.y, zOut), pipe.r);
-    // ujung turun masuk ke genangan parit
+    // ujung turun masuk ke genangan parit; siku di atasnya tertutup pijakan
     addPipe(g, pvc, V(pipe.y, zOut), V(waterY, zOut), pipe.r);
-
-    // sambungan elbow: bola kecil menutup sudut
-    const joint = new THREE.Mesh(new THREE.SphereGeometry(pipe.r * 1.06, 12, 10), pvc);
-    joint.position.set(pipe.x, pipe.y, zOut);
-    joint.castShadow = true;
-    g.add(joint);
   }
 
   return g;
@@ -593,15 +602,27 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
   const group = new THREE.Group();
   group.name = 'landscape';
 
-  // hamparan rumput: lebih luas supaya horizon tidak terlihat sebagai cakram
+  // Hamparan rumput: lebih luas supaya horizon tidak terlihat sebagai cakram.
+  // Jalur parit dilubangi, jadi paritnya benar-benar terpotong ke dalam tanah.
   const groundR = 120;
+  const groundShape = new THREE.Shape();
+  groundShape.absarc(0, 0, groundR, 0, Math.PI * 2, false);
+  const drainHole = new THREE.Path();
+  drainHole.moveTo(DRAIN.x0, -DRAIN.z0);
+  drainHole.lineTo(DRAIN.x1, -DRAIN.z0);
+  drainHole.lineTo(DRAIN.x1, -DRAIN.z1);
+  drainHole.lineTo(DRAIN.x0, -DRAIN.z1);
+  drainHole.closePath();
+  groundShape.holes.push(drainHole);
+  const groundGeo = new THREE.ShapeGeometry(groundShape, 96);
+  groundGeo.rotateX(-Math.PI / 2);
+
+  const tile = 6.5;
   if (mats.grass.map) {
-    const rep = (groundR * 2) / 6.5;
-    mats.grass.map.repeat.set(rep, rep);
-    if (mats.grass.normalMap) mats.grass.normalMap.repeat.set(rep, rep);
+    mats.grass.map.repeat.set(1 / tile, 1 / tile);
+    if (mats.grass.normalMap) mats.grass.normalMap.repeat.set(1 / tile, 1 / tile);
   }
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(groundR, 140), mats.grass);
-  ground.rotation.x = -Math.PI / 2;
+  const ground = new THREE.Mesh(groundGeo, mats.grass);
   ground.receiveShadow = true;
   group.add(ground);
 
@@ -627,7 +648,7 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
   macroTex.colorSpace = THREE.SRGBColorSpace;
   macroTex.wrapS = THREE.RepeatWrapping;
   macroTex.wrapT = THREE.RepeatWrapping;
-  macroTex.repeat.set(9, 9);
+  macroTex.repeat.set(9 / (groundR * 2), 9 / (groundR * 2));
   const macroMat = new THREE.MeshBasicMaterial({
     map: macroTex,
     transparent: true,
@@ -636,8 +657,7 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
     depthWrite: false,
     toneMapped: false,
   });
-  const macroLayer = new THREE.Mesh(new THREE.CircleGeometry(groundR, 140), macroMat);
-  macroLayer.rotation.x = -Math.PI / 2;
+  const macroLayer = new THREE.Mesh(groundGeo, macroMat);
   macroLayer.position.y = 0.004;
   macroLayer.renderOrder = 1;
   group.add(macroLayer);
