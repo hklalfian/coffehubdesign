@@ -475,8 +475,6 @@ export function createEnvironment(renderer, scene, materials) {
 
     // pendar material: lampu bohlam, wordmark, lampu jalan, soffit, papan menu
     if (materials.bulb) materials.bulb.emissiveIntensity = s.bulb;
-    // pita LED dinding menyala lebih pelan dari bohlam, supaya tidak silau
-    if (materials.ledStrip) materials.ledStrip.emissiveIntensity = 0.08 + s.bulb * 0.1;
     if (materials.streetLamp) materials.streetLamp.emissiveIntensity = s.lamp;
     if (materials.soffit) materials.soffit.emissiveIntensity = s.soffit;
     if (materials.chalk) materials.chalk.emissiveIntensity = s.chalk;

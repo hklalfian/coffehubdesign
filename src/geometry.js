@@ -1000,18 +1000,15 @@ function buildInterior(parent, p, mats, t) {
   // --- peralatan bar (mesin espresso, grinder, cangkir, sirup)
   buildBarEquipment(parent, mats, 0.25, bar6Z0, y0 + bar6BodyH + 0.05);
 
-  // --- pencahayaan dari dinding samping: kanal LED di dinding S4 (sepanjang
-  // area bar) dan di dinding dapur (ujung belakang). Tidak ada lagi lampu
-  // gantung bercorong di plafon.
-  addSideLight(parent, mats, { x: c - t - 0.03, y: 1.44, z: bar6Zc, len: 1.4 });
-  addSideLight(parent, mats, {
-    x: c / 2,
-    y: 1.46,
-    z: -(d - t - 0.03),
-    len: 0.9,
-    axis: 'x',
-    dir: 1,
-  });
+  // --- lampu isi ruangan tanpa kanal lampu panjang di dinding
+  // Titik cahayanya tetap di posisi lama supaya ruang bar tidak gelap.
+  const barLight = new THREE.PointLight(0xffc98f, 0.45, 3.0, 2);
+  barLight.position.set(c - t - 0.93, 1.24, bar6Zc);
+  parent.add(barLight);
+
+  const kitchenLight = new THREE.PointLight(0xffc98f, 0.45, 3.0, 2);
+  kitchenLight.position.set(c / 2, 1.26, -(d - t - 0.93));
+  parent.add(kitchenLight);
 }
 
 /**
@@ -1914,33 +1911,6 @@ function buildPpobBranding(parent, mats, p, s1, s2, s1Win, win) {
   const stV = win.v1 - 0.17;
   const sticker = placeOnEdge(s2, stU, t / 2 + 0.006);
   addPlate(parent, mats.ppobSticker, stW, stH, sticker.x, stV, sticker.z, sticker.rotY);
-}
-
-/**
- * Lampu dinding: kanal LED tipis yang menempel di dinding, cahayanya datang
- * dari samping dinding itu (bukan dari lampu yang menggantung di plafon).
- * `axis` = arah memanjang kanal; `dir` = arah sinar keluar dari dinding pada
- * sumbu tegak lurusnya.
- */
-function addSideLight(parent, mats, { x, y, z, len, axis = 'z', dir = -1, power = 0.45 }) {
-  const alongZ = axis === 'z';
-  // kanal aluminium menempel dinding
-  addBox(parent, mats.holo, alongZ ? 0.045 : len, 0.05, alongZ ? len : 0.045, x, y, z);
-  // pita LED terang di bibir bawah kanal
-  addBox(
-    parent,
-    mats.ledStrip,
-    alongZ ? 0.016 : len - 0.06,
-    0.016,
-    alongZ ? len - 0.06 : 0.016,
-    x + (alongZ ? dir * 0.026 : 0),
-    y - 0.026,
-    z + (alongZ ? 0 : dir * 0.026),
-  );
-  // titik cahaya digeser keluar dinding supaya ruangan terang dari samping
-  const light = new THREE.PointLight(0xffc98f, power, 3.0, 2);
-  light.position.set(x + (alongZ ? dir * 0.9 : 0), y - 0.2, z + (alongZ ? 0 : dir * 0.9));
-  parent.add(light);
 }
 
 /* -------------------------------------------------------- deck & kanopi */

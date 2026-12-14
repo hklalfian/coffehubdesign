@@ -36,7 +36,7 @@ const SHOTS = [
     sway: 0.1,
     time: 'pagi',
     title: 'Papan nama',
-    text: 'Lensa 30 mm membuat fasad terasa dekat: papan nama, jendela bulat, dan kanal lampu di dinding samping.',
+    text: 'Lensa 30 mm membuat fasad terasa dekat: papan nama dan jendela bulat di dinding samping.',
   },
   {
     // dekat dengan bukaan bar: counter memenuhi setengah bawah frame
