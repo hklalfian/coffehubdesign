@@ -328,6 +328,13 @@ function makeEdge(A, B) {
   return { A, B, len, dirX, dirZ, outX: -dirZ, outZ: dirX };
 }
 
+/** Potongan tepi dinding dari u0 sampai u1 (meter sepanjang tepi). */
+function subEdge(edge, u0, u1) {
+  const A = [edge.A[0] + edge.dirX * u0, edge.A[1] + edge.dirZ * u0];
+  const B = [edge.A[0] + edge.dirX * u1, edge.A[1] + edge.dirZ * u1];
+  return makeEdge(A, B);
+}
+
 function placeOnEdge(edge, u, outOffset) {
   return {
     x: edge.A[0] + edge.dirX * u + edge.outX * outOffset,
@@ -659,6 +666,26 @@ function buildEntranceSign(parent, edge, h, t, mats, u, size) {
 /** Sisi fasad depan (sisi panjang 5,5 m): bukaan bar + kanopi + papan nama. */
 const FRONT_EDGE = 5;
 
+/**
+ * Kulkas showcase satu pintu di pojok kasir. Muka pintunya sejajar dinding
+ * luar S6, jadi isinya bisa dijangkau dari bukaan bar. Dinding bar setinggi
+ * 1 m dipotong di posisi ini, 80 mm lebih lebar dari badannya.
+ */
+const FRIDGE = {
+  z0: -1.6, // sisi belakang kulkas, ke arah dapur
+  z1: -0.8, // sisi dekat sudut kasir
+  depth: 0.62,
+  height: 1.72, // diukur dari lantai dalam
+  notch0: -1.68, // tepi potongan dinding bar
+  notch1: -0.72,
+};
+
+/**
+ * Counter bar dan seluruh peralatan kopi digeser ke belakang sejauh ini
+ * (meter) supaya kulkas dapat tempat di pojok kasir.
+ */
+const BAR_SHIFT = 1.12;
+
 /** Ukuran wordmark fasad depan; rasionya 4:1 mengikuti canvas tekstur. */
 function frontSignSize(edgeLen) {
   const w = Math.min(2.8, edgeLen * 0.52);
@@ -763,12 +790,39 @@ export function buildModel(rawParams, mats) {
   // tinggal tiang sudut + balok rangka yang menahan panel.
   const OPEN_TOP_EDGES = new Set([FRONT_EDGE]);
   const NO_STUD_EDGES = new Set([0, 1, 2, 3, 4]);
-  edges.forEach((edge, i) =>
+
+  // S6 dipotong di pojok kasir supaya kulkas showcase bisa dijangkau dari luar
+  const frontEdge = edges[FRONT_EDGE];
+  const notchA = frontEdge.len + FRIDGE.notch0;
+  const notchB = frontEdge.len + FRIDGE.notch1;
+
+  edges.forEach((edge, i) => {
+    if (i === FRONT_EDGE) {
+      for (const part of [subEdge(edge, 0, notchA), subEdge(edge, notchB, edge.len)]) {
+        buildWallEdge(group, part, h, t, f, mats, [], { openTop: true, studs: false });
+      }
+      // tiang tipis di kedua tepi potongan, jadi ujung dinding terlihat rapi
+      for (const u of [notchA, notchB]) {
+        const pos = placeOnEdge(edge, u, t / 2);
+        addBox(
+          group,
+          mats.holo,
+          0.05,
+          h / 2 - FLOOR_THICKNESS,
+          0.05,
+          pos.x,
+          (h / 2 + FLOOR_THICKNESS) / 2,
+          pos.z,
+          pos.rotY,
+        );
+      }
+      return;
+    }
     buildWallEdge(group, edge, h, t, f, mats, openings[i], {
       openTop: OPEN_TOP_EDGES.has(i),
       studs: !NO_STUD_EDGES.has(i),
-    }),
-  );
+    });
+  });
   for (const i of OPEN_TOP_EDGES) buildAwning(group, edges[i], h, t, f, mats);
 
   // tiang sudut 80x80 di setiap titik poligon
@@ -820,6 +874,7 @@ export function buildModel(rawParams, mats) {
   buildKitchen(group, p, mats);
   buildBarista(group, p, mats);
   buildCashier(group, p, mats);
+  buildFridge(group, mats);
   buildPpob(group, p, mats);
   buildPpobPaint(group, edges, p, mats, ppobWin);
 
@@ -891,7 +946,8 @@ function buildInterior(parent, p, mats, t) {
   const barDepth = Math.min(0.52, b * 0.36);
 
   // --- bar counter di sepanjang bukaan S6, penuh dari depan sampai belakang
-  const bar6Z0 = -(t + barDepth + 0.06);
+  // ujung depan counter mundur BAR_SHIFT supaya pojok kasir dipakai kulkas
+  const bar6Z0 = -(t + barDepth + 0.06) - BAR_SHIFT;
   const bar6Z1 = Math.min(-(d - t), bar6Z0 - 0.8);
   const bar6Len = bar6Z0 - bar6Z1;
   const bar6Zc = (bar6Z0 + bar6Z1) / 2;
@@ -1162,7 +1218,8 @@ function buildBarista(parent, p, mats) {
   const t = p.wallThickness;
   const topY = FLOOR_THICKNESS + 0.92 + 0.05;
   const cx = t + 0.22;
-  const mz = -(p.mainWidth + 0.55);
+  // mesin espresso ikut digeser ke belakang bersama counter bar
+  const mz = -(p.mainWidth + 0.55 + BAR_SHIFT);
 
   addRounded(parent, mats.steel, 0.30, 0.04, 0.44, cx, topY + 0.02, mz, 0.012);
   addRounded(parent, mats.machine, 0.30, 0.24, 0.44, cx, topY + 0.16, mz, 0.04);
@@ -1280,8 +1337,83 @@ function buildCashier(parent, p, mats) {
   tips.castShadow = false;
   parent.add(tips);
 
-  // papan zona di muka counter bar dekat sudut kasir
-  addPlate(parent, mats.zonePlate('KASIR'), 0.34, 0.13, t - 0.006, 0.72, -1.05, -Math.PI / 2);
+  // papan zona di muka counter bar dekat sudut kasir (di luar kulkas)
+  addPlate(parent, mats.zonePlate('KASIR'), 0.34, 0.13, t - 0.006, 0.72, -0.55, -Math.PI / 2);
+}
+
+/**
+ * Kulkas showcase satu pintu di pojok kasir. Badan gelap, pintu kaca, tiga
+ * rak berisi botol dan kemasan. Muka pintu sejajar dinding luar S6 dan dinding
+ * bar sudah dipotong di depannya, jadi tamu bisa membuka dari luar.
+ */
+function buildFridge(parent, mats) {
+  const g = new THREE.Group();
+  g.name = 'fridge-showcase';
+  parent.add(g);
+
+  const y0 = FLOOR_THICKNESS;
+  const { z0, z1, depth, height } = FRIDGE;
+  const x0 = 0.02; // muka pintu, sedikit di dalam garis dinding
+  const x1 = x0 + depth;
+  const xc = (x0 + x1) / 2;
+  const zc = (z0 + z1) / 2;
+  const w = z1 - z0;
+  const yTop = y0 + height;
+  const shell = 0.045;
+  const innerW = w - shell * 2 - 0.01;
+  const doorW = w - 0.09;
+
+  // alas hitam + kisi kompresor di bawah pintu
+  addBox(g, mats.holo, depth + 0.02, 0.07, w + 0.02, xc, y0 + 0.035, zc);
+  addBox(g, mats.steel, 0.012, 0.05, w - 0.34, x0 - 0.002, y0 + 0.12, zc);
+
+  // badan: dua sisi, punggung, atas, dan dasar dalam
+  const bodyH = height - 0.1;
+  const bodyY = y0 + 0.07 + bodyH / 2;
+  addBox(g, mats.holo, depth, bodyH, shell, xc, bodyY, z0 + shell / 2);
+  addBox(g, mats.holo, depth, bodyH, shell, xc, bodyY, z1 - shell / 2);
+  addBox(g, mats.holo, 0.03, bodyH, w, x1 - 0.015, bodyY, zc);
+  addBox(g, mats.holo, depth, shell, w, xc, yTop - shell / 2, zc);
+  addBox(g, mats.holo, depth - 0.03, 0.05, w - 0.02, xc + 0.015, y0 + 0.095, zc);
+
+  // rak kaca + lampu LED di bawah rak
+  const shelves = [y0 + 0.56, y0 + 0.96, y0 + 1.36];
+  for (const y of shelves) {
+    addBox(g, mats.glass, depth - 0.11, 0.01, innerW, xc + 0.02, y, zc);
+    addBox(g, mats.holoLight, 0.02, 0.012, innerW, x0 + 0.1, y - 0.05, zc);
+  }
+
+  // isi rak: botol minuman, dan karton susu di rak bawah
+  const goods = [mats.cup, mats.accent, mats.machine, mats.board];
+  shelves.forEach((y, row) => {
+    for (let i = 0; i < 4; i++) {
+      const z = z0 + 0.14 + i * (innerW / 4.15);
+      addCylinder(g, goods[(i + row) % goods.length], 0.036, 0.034, 0.15, x0 + 0.2, y + 0.08, z, 12);
+      addCylinder(g, mats.holo, 0.012, 0.012, 0.03, x0 + 0.2, y + 0.17, z, 8);
+    }
+  });
+  for (let i = 0; i < 3; i++) {
+    addBox(g, mats.cup, 0.12, 0.2, 0.1, x0 + 0.22, y0 + 0.22, z0 + 0.22 + i * 0.22);
+  }
+
+  // pintu kaca + kusen
+  const doorH = height - 0.3;
+  const doorY = y0 + 0.17 + doorH / 2;
+  addBox(g, mats.glass, 0.012, doorH, doorW, x0 - 0.006, doorY, zc);
+  for (const z of [z0 + 0.045, z1 - 0.045]) {
+    addBox(g, mats.holo, 0.03, doorH + 0.04, 0.03, x0, doorY, z);
+  }
+  addBox(g, mats.holo, 0.03, 0.03, doorW + 0.03, x0, doorY + doorH / 2, zc);
+  addBox(g, mats.holo, 0.03, 0.03, doorW + 0.03, x0, doorY - doorH / 2, zc);
+
+  // pegangan vertikal di sisi dekat sudut kasir
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.42, 10), mats.steel);
+  handle.position.set(x0 - 0.05, y0 + 1.05, z1 - 0.13);
+  handle.castShadow = true;
+  g.add(handle);
+  for (const dy of [-0.18, 0.18]) {
+    addBox(g, mats.steel, 0.06, 0.02, 0.02, x0 - 0.025, y0 + 1.05 + dy, z1 - 0.13);
+  }
 }
 
 /** Ruang PPOB: meja kasir di bawah jendela layanan S2 + perangkat transaksi. */
