@@ -57,6 +57,12 @@ function inBushBusy(x, z, pad = 0.85) {
 }
 
 /**
+ * Garis kedua pohon halaman depan yang diapit dinding beton rendah. Keduanya
+ * diletakkan pada z yang sama supaya dinding sejajar jalan raya (sumbu x).
+ */
+const GARDEN_WALL_Z = 1.245;
+
+/**
  * Susunan pohon tetap (hasil penataan terakhir di preview). Pohon tidak bisa
  * digeser lagi, jadi daftar ini satu-satunya sumber posisinya.
  * `s` = skala, `r` = rotasi Y (radian).
@@ -83,33 +89,58 @@ const TREE_LAYOUT = [
   { x: 16.367, z: -13.961, s: 1.21, r: 2.2 },
   { x: 21.13, z: 1.813, s: 1.05, r: 1.86 },
   { x: 15.6, z: 1.8, s: 1.23, r: 2.9 },
-  // sepasang pohon di halaman depan, antara kios dan jalan
-  { x: -8.133, z: 1.113, s: 1.27, r: 0.31 },
-  { x: -0.528, z: 1.376, s: 1.25, r: 3.76 },
+  // sepasang pohon di halaman depan, antara kios dan jalan: sejajar jalan
+  // (z sama) supaya dinding beton di antaranya lurus mengikuti jalan
+  { x: -8.133, z: GARDEN_WALL_Z, s: 1.27, r: 0.31 },
+  { x: -0.528, z: GARDEN_WALL_Z, s: 1.25, r: 3.76 },
 ];
 
 /**
  * Dinding beton rendah (65 cm) di halaman depan: dari pohon yang tepat di
- * samping kios ke pohon di sebelah kirinya, dilihat dari sisi jalan. Sumbu
- * dinding mengikuti garis yang menghubungkan kedua batang pohon itu.
+ * samping kios ke pohon di sebelah kirinya, dilihat dari sisi jalan. Ujung
+ * dinding berhenti 1 m sebelum tiap batang pohon, jadi tidak menempel.
  */
 const GARDEN_WALL = {
-  a: { x: -0.528, z: 1.376 }, // pohon di samping kios (kanan, dari sisi jalan)
-  b: { x: -8.133, z: 1.113 }, // pohon sebelah kirinya
+  a: { x: -0.528, z: GARDEN_WALL_Z }, // pohon di samping kios (kanan, dari sisi jalan)
+  b: { x: -8.133, z: GARDEN_WALL_Z }, // pohon sebelah kirinya
+  gapToTree: 1.0, // jarak ujung dinding ke batang pohon
   height: 0.65, // tinggi total termasuk tutup atas
   thickness: 0.16,
   capThickness: 0.06,
   capOverhang: 0.03, // tutup atas sedikit lebih lebar dari badan dinding
 };
 
-/** Jarak titik (x,z) ke garis dinding beton, dipakai semak & rumput liar. */
-function distanceToGardenWall(x, z) {
-  const { a, b } = GARDEN_WALL;
+/**
+ * Badan dinding yang sudah dipotong `gapToTree` di kedua ujungnya. Dipakai
+ * pembangun dinding sekaligus pengecekan jarak semak dan rumput liar.
+ */
+function gardenWallSpan() {
+  const { a, b, gapToTree } = GARDEN_WALL;
   const dx = b.x - a.x;
   const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const ux = dx / len;
+  const uz = dz / len;
+  return {
+    x0: a.x + ux * gapToTree,
+    z0: a.z + uz * gapToTree,
+    x1: b.x - ux * gapToTree,
+    z1: b.z - uz * gapToTree,
+    length: Math.max(0.2, len - gapToTree * 2),
+    cx: (a.x + b.x) / 2,
+    cz: (a.z + b.z) / 2,
+    rotY: Math.atan2(-uz, ux),
+  };
+}
+
+/** Jarak titik (x,z) ke badan dinding beton, dipakai semak & rumput liar. */
+function distanceToGardenWall(x, z) {
+  const { x0, z0, x1, z1 } = gardenWallSpan();
+  const dx = x1 - x0;
+  const dz = z1 - z0;
   const len2 = dx * dx + dz * dz;
-  const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len2)) : 0;
-  return Math.hypot(x - (a.x + t * dx), z - (a.z + t * dz));
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / len2)) : 0;
+  return Math.hypot(x - (x0 + t * dx), z - (z0 + t * dz));
 }
 
 function angleDelta(a, b) {
@@ -351,19 +382,13 @@ function buildRoad(mats) {
  * batang pohon kiri dan kanan.
  */
 function buildGardenWall(mats) {
-  const { a, b, height, thickness, capThickness, capOverhang } = GARDEN_WALL;
+  const { height, thickness, capThickness, capOverhang } = GARDEN_WALL;
+  const { cx, cz, rotY, length } = gardenWallSpan();
   const g = new THREE.Group();
   g.name = 'garden-wall';
-
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const len = Math.hypot(dx, dz);
-  const cx = (a.x + b.x) / 2;
-  const cz = (a.z + b.z) / 2;
-  const rotY = Math.atan2(-dz, dx);
   const bodyH = height - capThickness;
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(len, bodyH, thickness), mats.curb);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(length, bodyH, thickness), mats.curb);
   body.position.set(cx, bodyH / 2, cz);
   body.rotation.y = rotY;
   body.castShadow = true;
@@ -371,7 +396,7 @@ function buildGardenWall(mats) {
   g.add(body);
 
   const cap = new THREE.Mesh(
-    new THREE.BoxGeometry(len + 0.06, capThickness, thickness + capOverhang * 2),
+    new THREE.BoxGeometry(length, capThickness, thickness + capOverhang * 2),
     mats.plinth,
   );
   cap.position.set(cx, bodyH + capThickness / 2, cz);

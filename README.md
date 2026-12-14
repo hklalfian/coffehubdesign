@@ -44,7 +44,8 @@ npm run preview  # cek hasil build
   (kunci `coffehub.posisi.v4`).
 - Susunan default ada di `layout.js` (semak) dan `seating.js` (meja).
 - Dinding beton rendah 65 cm di halaman depan dibangun dari `GARDEN_WALL`
-  (`landscape.js`): dari pohon di samping kios ke pohon sebelah kirinya.
+  (`landscape.js`): dari pohon di samping kios ke pohon sebelah kirinya,
+  sejajar jalan, dan ujungnya berjarak 1 m dari tiap batang pohon.
 - Geometri dibangun ulang hanya saat palet atau atap berubah; pergeseran objek
   tidak membangun ulang model.
 
