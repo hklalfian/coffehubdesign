@@ -1604,8 +1604,10 @@ function drawScreenFrame(screen, time) {
 
 /**
  * Wastafel dinding belakang bar, satu di kanan pintu dan satu di kiri pintu.
- * Bentuknya ringkas (0,32 m dalam) supaya jalur barista tetap lega, tetapi
- * cukup lebar untuk cuci tangan dan gelas.
+ * Bentuknya mengikuti wastafel luar (S5): bak stainless berongga dengan bibir
+ * lipat, kran dinding leher angsa, saringan pembuangan, dan sabun gantung.
+ * Versi ringkas: bak 0,30 m dalam (luar 0,38 m) dan moncong kran 0,22 m, jadi
+ * jalur kerja barista tetap lega.
  */
 const BAR_SINKS = [
   { z: -1.86, w: 0.6 }, // kanan pintu (sisi utara)
@@ -1614,103 +1616,162 @@ const BAR_SINKS = [
 
 function buildBarSinks(parent, p, mats) {
   const xWall = p.sideWidth - p.wallThickness - 0.012; // muka dalam lapis kayu S4
-  const y0 = FLOOR_THICKNESS;
-  // wastafel gantung (wall-mounted), tanpa kabinet; tinggi bibir 0,95 m
-  const topY = 0.95;
+  const floorY = FLOOR_THICKNESS;
 
-  BAR_SINKS.forEach((sink, idx) => {
+  BAR_SINKS.forEach((sink) => {
     const isGlass = sink.w < 0.75; // kanan pintu: cuci gelas
-    const basinW = isGlass ? sink.w * 0.72 : sink.w * 0.78;
-    const basinD = 0.26;
-    const basinH = isGlass ? 0.12 : 0.18; // kiri pintu: lebih dalam untuk piring/mangkuk
-    const xc = xWall - basinD / 2 - 0.02;
 
-    // --- braket gantung (dua lengan stainless dari dinding) ---
-    for (const dz of [-basinW * 0.35, basinW * 0.35]) {
-      addBox(parent, mats.steel, basinD + 0.04, 0.025, 0.03, xWall - (basinD + 0.04) / 2, topY - 0.01, sink.z + dz);
-      // penguat vertikal ke dinding
-      addBox(parent, mats.steel, 0.012, 0.08, 0.03, xWall - 0.006, topY - 0.05, sink.z + dz);
+    // grup lokal: +x mengikuti dinding, +z keluar dari dinding, y ke atas
+    const g = new THREE.Group();
+    g.name = isGlass ? 'bar-sink-glass' : 'bar-sink-dish';
+    g.position.set(xWall, 0, sink.z);
+    g.rotation.y = -Math.PI / 2;
+    parent.add(g);
+
+    const rimY = 0.95; // tinggi bibir bak
+    const bw = isGlass ? 0.44 : 0.66; // lebar bak
+    const bd = 0.30; // dalam bak (ringkas; wastafel luar 0,38 m)
+    const apron = isGlass ? 0.16 : 0.2; // tinggi muka depan bak
+    const rimW = 0.04; // lebar bibir lipat
+    const z0 = 0.02; // sisi belakang bak (menempel dinding)
+    const z1 = z0 + bd;
+    const midZ = (z0 + z1) / 2;
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+    const panel = (mat, sx, sy, sz, x, y, z, r = 0.006) =>
+      addRounded(g, mat, sx, sy, sz, x, y, z, r);
+    const rod = (mat, a, b, r) => {
+      const m = addRod(g, mat, a, b, r);
+      m.castShadow = true;
+      return m;
+    };
+    const wallDisc = (mat, r, t, x, y, z, seg = 20) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, t, seg), mat);
+      m.rotation.x = Math.PI / 2;
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      g.add(m);
+      return m;
+    };
+
+    /* --- backsplash stainless tipis di dinding --- */
+    panel(mats.steel, bw + 0.1, 0.2, 0.022, 0, rimY + 0.1, 0.011, 0.006);
+
+    /* --- bak stainless: dinding luar, dasar, bibir lipat, rongga dalam --- */
+    const yMid = rimY - apron / 2 - 0.01;
+    panel(mats.steel, bw, apron, 0.02, 0, yMid, z1 - 0.01, 0.008); // muka depan
+    panel(mats.steel, bw, apron, 0.02, 0, yMid, z0 + 0.01, 0.008); // muka belakang
+    panel(mats.steel, 0.02, apron, bd, -bw / 2 + 0.01, yMid, midZ, 0.008);
+    panel(mats.steel, 0.02, apron, bd, bw / 2 - 0.01, yMid, midZ, 0.008);
+    panel(mats.steel, bw - 0.04, 0.02, bd - 0.02, 0, rimY - apron - 0.01, midZ, 0.006);
+
+    // bibir lipat mengelilingi lubang bak
+    panel(mats.steel, bw, 0.03, rimW, 0, rimY - 0.015, z1 - rimW / 2, 0.01);
+    panel(mats.steel, bw, 0.03, rimW, 0, rimY - 0.015, z0 + rimW / 2, 0.01);
+    panel(mats.steel, rimW, 0.03, bd - rimW * 2, -bw / 2 + rimW / 2, rimY - 0.015, midZ, 0.01);
+    panel(mats.steel, rimW, 0.03, bd - rimW * 2, bw / 2 - rimW / 2, rimY - 0.015, midZ, 0.01);
+
+    // rongga bak: empat dinding tipis + dasar, jadi terlihat seperti bak asli
+    const cx = bw / 2 - rimW - 0.005;
+    const cz0 = z0 + rimW + 0.005;
+    const cz1 = z1 - rimW - 0.005;
+    const bowlH = apron - 0.03;
+    const bowlY = rimY - 0.015 - bowlH / 2;
+    panel(mats.steel, cx * 2, bowlH, 0.015, 0, bowlY, cz1 - 0.0075, 0.004);
+    panel(mats.steel, cx * 2, bowlH, 0.015, 0, bowlY, cz0 + 0.0075, 0.004);
+    panel(mats.steel, 0.015, bowlH, cz1 - cz0, -cx + 0.0075, bowlY, midZ, 0.004);
+    panel(mats.steel, 0.015, bowlH, cz1 - cz0, cx - 0.0075, bowlY, midZ, 0.004);
+    panel(mats.steel, cx * 2, 0.015, cz1 - cz0, 0, rimY - apron + 0.0075, midZ, 0.004);
+
+    // lubang pembuangan + saringan stainless
+    const drainY = rimY - apron + 0.016;
+    addCylinder(g, mats.holo, 0.032, 0.032, 0.006, 0, drainY, midZ, 16);
+    addCylinder(g, mats.chrome, 0.038, 0.038, 0.004, 0, drainY + 0.004, midZ, 20);
+    rod(mats.chrome, V(-0.032, drainY + 0.007, midZ), V(0.032, drainY + 0.007, midZ), 0.003);
+    rod(mats.chrome, V(0, drainY + 0.007, midZ - 0.032), V(0, drainY + 0.007, midZ + 0.032), 0.003);
+
+    /* --- kran dinding leher angsa (ringkas: moncong 0,22 m) --- */
+    wallDisc(mats.chrome, 0.045, 0.014, 0, rimY + 0.13, 0.014, 24); // roset dinding
+    rod(mats.chrome, V(0, rimY + 0.13, 0.012), V(0, rimY + 0.13, 0.06), 0.02); // leher keluar dinding
+    addCylinder(g, mats.chrome, 0.02, 0.02, 0.09, 0, rimY + 0.175, 0.06, 18); // badan kran
+    addCylinder(g, mats.chrome, 0.024, 0.024, 0.012, 0, rimY + 0.225, 0.06, 18); // cincin penutup
+
+    // pipa leher angsa: naik, melengkung ke depan, lalu turun ke bak
+    const spout = new THREE.CatmullRomCurve3(
+      [
+        V(0, rimY + 0.22, 0.06),
+        V(0, rimY + 0.3, 0.072),
+        V(0, rimY + 0.335, 0.13),
+        V(0, rimY + 0.3, 0.19),
+        V(0, rimY + 0.245, 0.215),
+        V(0, rimY + 0.2, 0.22),
+      ],
+      false,
+      'centripetal',
+    );
+    const spoutMesh = new THREE.Mesh(new THREE.TubeGeometry(spout, 40, 0.012, 10, false), mats.chrome);
+    spoutMesh.castShadow = true;
+    g.add(spoutMesh);
+
+    // aerator (kepala keran) di ujung pipa
+    addCylinder(g, mats.chrome, 0.015, 0.017, 0.034, 0, rimY + 0.183, 0.22, 16);
+    addCylinder(g, mats.holo, 0.012, 0.012, 0.004, 0, rimY + 0.165, 0.22, 14);
+
+    // tuas pengatur air
+    rod(mats.chrome, V(0, rimY + 0.22, 0.06), V(0.05, rimY + 0.255, 0.05), 0.01);
+    const lever = new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 10), mats.chrome);
+    lever.position.set(0.056, rimY + 0.259, 0.049);
+    lever.scale.set(1.5, 0.7, 0.9);
+    lever.castShadow = true;
+    g.add(lever);
+
+    /* --- sabun cair gantung di dinding, di sisi jauh dari pintu --- */
+    const soapX = -(bw / 2 + 0.09);
+    panel(mats.steel, 0.07, 0.02, 0.05, soapX, rimY + 0.2, 0.025, 0.006);
+    addCylinder(g, mats.steel, 0.032, 0.032, 0.12, soapX, rimY + 0.12, 0.065, 16);
+    addCylinder(g, mats.chrome, 0.034, 0.034, 0.012, soapX, rimY + 0.183, 0.065, 16);
+    panel(mats.chrome, 0.045, 0.024, 0.05, soapX, rimY + 0.203, 0.065, 0.008);
+    rod(mats.chrome, V(soapX, rimY + 0.203, 0.09), V(soapX, rimY + 0.183, 0.13), 0.007);
+
+    /* --- pipa pembuangan: turun, perangkap, lalu ke lantai --- */
+    rod(mats.chrome, V(0, rimY - apron, midZ), V(0, 0.55, midZ), 0.018);
+    const elbow = (x, y, z) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), mats.chrome);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      g.add(m);
+    };
+    elbow(0, 0.55, midZ);
+    rod(mats.chrome, V(0, 0.55, midZ), V(0, 0.55, 0.06), 0.018);
+    elbow(0, 0.55, 0.06);
+    rod(mats.chrome, V(0, 0.55, 0.06), V(0, floorY + 0.02, 0.06), 0.018);
+    elbow(0, floorY + 0.02, 0.06);
+
+    /* --- rak dinding di atas bak: tidak makan ruang kerja --- */
+    const rackY = rimY + 0.42;
+    panel(mats.steel, bw * 0.86, 0.014, 0.16, 0, rackY, 0.1, 0.006);
+    for (const sx of [-1, 1]) {
+      rod(mats.steel, V(sx * bw * 0.4, rackY, 0.02), V(sx * bw * 0.4, rackY, 0.18), 0.006);
+      rod(mats.steel, V(sx * bw * 0.4, rackY, 0.18), V(sx * bw * 0.4, rackY - 0.09, 0.18), 0.006);
     }
-    // pelat penguat di dinding
-    addBox(parent, mats.holo, 0.012, basinH + 0.22, basinW + 0.06, xWall - 0.006, topY + basinH / 2 - 0.02, sink.z);
-
-    // --- bak porselen gantung (bentuk oval, dengan lubang pembuangan) ---
-    addRounded(parent, mats.cup, basinD, basinH, basinW, xc, topY + basinH / 2, sink.z, 0.04);
-    // bibir bak (rim) sedikit menonjol
-    addRounded(parent, mats.counterTop, basinD + 0.03, 0.015, basinW + 0.03, xc, topY + basinH + 0.007, sink.z, 0.012);
-    // lubang pembuangan tengah + stopper
-    const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.02, 16), mats.holo);
-    drain.position.set(xc, topY + 0.012, sink.z);
-    parent.add(drain);
-    const stopper = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), mats.steel);
-    stopper.position.set(xc, topY + 0.022, sink.z);
-    parent.add(stopper);
-
-    // --- kran gantung: leher melengkung + moncong + dua kenop ---
-    const faucetBase = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.08, 12), mats.holo);
-    faucetBase.position.set(xWall - 0.04, topY + 0.04, sink.z);
-    parent.add(faucetBase);
-    // leher melengkung (torus setengah)
-    const neck = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 10, 18, Math.PI), mats.holo);
-    neck.rotation.y = Math.PI / 2;
-    neck.rotation.z = Math.PI;
-    neck.position.set(xWall - 0.04, topY + 0.12, sink.z);
-    parent.add(neck);
-    // moncong ke depan
-    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.12, 12), mats.holo);
-    spout.rotation.z = Math.PI / 2;
-    spout.position.set(xWall - 0.11, topY + 0.18, sink.z);
-    parent.add(spout);
-    const spoutTip = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.01, 0.02, 12), mats.holo);
-    spoutTip.rotation.z = Math.PI / 2;
-    spoutTip.position.set(xWall - 0.175, topY + 0.18, sink.z);
-    parent.add(spoutTip);
-    // dua kenop (panas/dingin)
-    for (const dz of [-0.05, 0.05]) {
-      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 14), mats.holo);
-      knob.rotation.x = Math.PI / 2;
-      knob.position.set(xWall - 0.04, topY + 0.06, sink.z + dz);
-      parent.add(knob);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 8, 16), mats.steel);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(xWall - 0.04, topY + 0.06, sink.z + dz);
-      parent.add(ring);
-    }
-
     if (isGlass) {
-      // --- rak pengering gelas di atas wastafel (kanan pintu) ---
-      addBox(parent, mats.steel, 0.012, 0.012, sink.w * 0.9, xWall - 0.05, topY + basinH + 0.12, sink.z);
-      for (let i = 0; i < 4; i++) {
-        const dz = (i - 1.5) * 0.12;
-        addCylinder(parent, mats.steel, 0.006, 0.006, 0.12, xWall - 0.05, topY + basinH + 0.18, sink.z + dz, 8);
-      }
-      // gelas contoh di rak
+      // gelas bersih terbalik di rak
       for (let i = 0; i < 3; i++) {
-        const dz = (i - 1) * 0.14;
-        addCylinder(parent, mats.cup, 0.028, 0.022, 0.09, xWall - 0.05, topY + basinH + 0.24, sink.z + dz, 12);
+        const dx = (i - 1) * 0.13;
+        addCylinder(g, mats.cup, 0.028, 0.024, 0.085, dx, rackY + 0.05, 0.1, 12);
       }
     } else {
-      // --- talang pengering piring/mangkuk di samping (kiri pintu) ---
-      const boardX = xc - basinD / 2 - 0.16;
-      addBox(parent, mats.counterTop, 0.28, 0.012, sink.w * 0.85, boardX, topY + 0.01, sink.z);
-      // alur talang
-      for (let i = 0; i < 5; i++) {
-        addBox(parent, mats.holo, 0.26, 0.006, 0.006, boardX, topY + 0.018, sink.z + (i - 2) * 0.12);
-      }
-      // piring dan mangkuk contoh
+      // piring dan mangkuk berdiri di rak
       for (let i = 0; i < 3; i++) {
-        const dz = (i - 1) * 0.18;
-        addCylinder(parent, mats.cup, 0.09, 0.085, 0.018, boardX, topY + 0.025, sink.z + dz, 18);
+        const dx = (i - 1) * 0.17;
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.016, 18), mats.cup);
+        plate.rotation.x = Math.PI / 2 - 0.18;
+        plate.position.set(dx, rackY + 0.09, 0.075);
+        plate.castShadow = true;
+        g.add(plate);
       }
-      for (let i = 0; i < 2; i++) {
-        const dz = (i - 0.5) * 0.2;
-        addCylinder(parent, mats.cup, 0.06, 0.055, 0.04, boardX + 0.06, topY + 0.045, sink.z + dz, 14);
-      }
+      addCylinder(g, mats.cup, 0.055, 0.05, 0.04, bw * 0.28, rackY + 0.027, 0.1, 14);
     }
-
-    // --- rak kecil sabun/tisu di atas ---
-    addBox(parent, mats.counterBody, 0.16, 0.018, sink.w * 0.7, xWall - 0.08, topY + basinH + (isGlass ? 0.34 : 0.12), sink.z);
-    addCylinder(parent, mats.accent, 0.028, 0.03, 0.12, xWall - 0.08, topY + basinH + (isGlass ? 0.42 : 0.2), sink.z, 12);
   });
 }
 
