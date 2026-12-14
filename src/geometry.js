@@ -1809,9 +1809,17 @@ function buildBarScreens(parent, p, mats) {
       metalness: 0.0,
     });
 
-    // panel layar polos: punggung menempel dinding, tanpa kusen hitam
+    // breket dinding: pelat di dinding, dua lengan, lalu pelat VESA tipis
+    const MOUNT = 0.07; // jarak punggung layar dari dinding
+    addBox(g, mats.holo, 0.014, 0.3, 0.3, -0.007, 0, 0);
+    for (const dy of [-0.085, 0.085]) {
+      addBox(g, mats.holo, MOUNT - 0.01, 0.05, 0.05, -0.014 - (MOUNT - 0.01) / 2, dy, 0);
+    }
+    addBox(g, mats.holo, 0.012, 0.26, 0.26, -0.008 - MOUNT + 0.006, 0, 0);
+
+    // panel layar polos: punggung menempel pelat breket, tanpa kusen hitam
     const panels = new THREE.Mesh(new THREE.BoxGeometry(0.012, SCREEN_H, SCREEN_W), mat);
-    panels.position.x = -0.006;
+    panels.position.x = -0.006 - MOUNT;
     panels.name = 'bar-screen-panel';
     panels.castShadow = false;
     g.add(panels);
