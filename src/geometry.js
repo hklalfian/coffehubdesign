@@ -1605,7 +1605,8 @@ function drawScreenFrame(screen, time) {
 /**
  * Wastafel dinding belakang bar, satu di kanan pintu dan satu di kiri pintu.
  * Bentuknya mengikuti wastafel luar (S5): bak stainless berongga dengan bibir
- * lipat, kran dinding leher angsa, saringan pembuangan, dan sabun gantung.
+ * lipat, kran dinding model biasa (badan tegak + moncong lurus), saringan
+ * pembuangan, dan sabun gantung.
  * Versi ringkas: bak 0,30 m dalam (luar 0,38 m) dan moncong kran 0,22 m, jadi
  * jalur kerja barista tetap lega.
  */
@@ -1690,32 +1691,17 @@ function buildBarSinks(parent, p, mats) {
     rod(mats.chrome, V(-0.032, drainY + 0.007, midZ), V(0.032, drainY + 0.007, midZ), 0.003);
     rod(mats.chrome, V(0, drainY + 0.007, midZ - 0.032), V(0, drainY + 0.007, midZ + 0.032), 0.003);
 
-    /* --- kran dinding leher angsa (ringkas: moncong 0,22 m) --- */
+    /* --- kran dinding model biasa: badan tegak + moncong lurus --- */
     wallDisc(mats.chrome, 0.045, 0.014, 0, rimY + 0.13, 0.014, 24); // roset dinding
     rod(mats.chrome, V(0, rimY + 0.13, 0.012), V(0, rimY + 0.13, 0.06), 0.02); // leher keluar dinding
-    addCylinder(g, mats.chrome, 0.02, 0.02, 0.09, 0, rimY + 0.175, 0.06, 18); // badan kran
-    addCylinder(g, mats.chrome, 0.024, 0.024, 0.012, 0, rimY + 0.225, 0.06, 18); // cincin penutup
+    addCylinder(g, mats.chrome, 0.018, 0.018, 0.18, 0, rimY + 0.21, 0.06, 18); // badan tegak
+    addCylinder(g, mats.chrome, 0.021, 0.021, 0.012, 0, rimY + 0.306, 0.06, 18); // tutup atas
 
-    // pipa leher angsa: naik, melengkung ke depan, lalu turun ke bak
-    const spout = new THREE.CatmullRomCurve3(
-      [
-        V(0, rimY + 0.22, 0.06),
-        V(0, rimY + 0.3, 0.072),
-        V(0, rimY + 0.335, 0.13),
-        V(0, rimY + 0.3, 0.19),
-        V(0, rimY + 0.245, 0.215),
-        V(0, rimY + 0.2, 0.22),
-      ],
-      false,
-      'centripetal',
-    );
-    const spoutMesh = new THREE.Mesh(new THREE.TubeGeometry(spout, 40, 0.012, 10, false), mats.chrome);
-    spoutMesh.castShadow = true;
-    g.add(spoutMesh);
-
-    // aerator (kepala keran) di ujung pipa
-    addCylinder(g, mats.chrome, 0.015, 0.017, 0.034, 0, rimY + 0.183, 0.22, 16);
-    addCylinder(g, mats.holo, 0.012, 0.012, 0.004, 0, rimY + 0.165, 0.22, 14);
+    // moncong lurus ke depan, lalu turun pendek ke atas bak
+    rod(mats.chrome, V(0, rimY + 0.29, 0.06), V(0, rimY + 0.29, 0.21), 0.012);
+    rod(mats.chrome, V(0, rimY + 0.29, 0.21), V(0, rimY + 0.245, 0.21), 0.012);
+    addCylinder(g, mats.chrome, 0.015, 0.017, 0.032, 0, rimY + 0.226, 0.21, 16); // aerator
+    addCylinder(g, mats.holo, 0.012, 0.012, 0.004, 0, rimY + 0.208, 0.21, 14);
 
     // tuas pengatur air
     rod(mats.chrome, V(0, rimY + 0.22, 0.06), V(0.05, rimY + 0.255, 0.05), 0.01);
