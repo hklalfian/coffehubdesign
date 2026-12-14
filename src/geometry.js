@@ -1755,16 +1755,45 @@ function buildBarSinks(parent, p, mats) {
   });
 }
 
+/* ---------- iklan TV: GIF berry milk dari folder public/ads ---------- */
+
+/**
+ * GIF tidak berputar sendiri di tekstur WebGL: elemen gambarnya beranimasi,
+ * jadi tekstur di-upload ulang 16 kali per detik mengikuti frame GIF.
+ * Satu tekstur dipakai bersama oleh ketiga layar.
+ */
+const AD_GIF_SRC = './ads/berry-milk-ad.gif';
+const AD_GIF_FPS = 16;
+let adGifTexture = null;
+
+function adGif() {
+  if (!adGifTexture) {
+    adGifTexture = new THREE.TextureLoader().load(AD_GIF_SRC);
+    adGifTexture.colorSpace = THREE.SRGBColorSpace;
+  }
+  return adGifTexture;
+}
+
 /**
  * Rakit layar: tiga panel tanpa bezel, tepi tepat bertemu tepi, lalu
- * kembalikan fungsi pembaru yang memanggil ulang penggambaran tiap detik.
+ * kembalikan fungsi pembaru yang meng-upload frame GIF iklan.
  */
 function buildBarScreens(parent, p, mats) {
   const wallX = p.sideWidth - p.wallThickness - 0.012; // muka dalam lapis kayu S4
   const tilt = 0.13; // menunduk sedikit ke arah bar
-  const screens = [];
 
-  BAR_SCREENS.forEach((board, i) => {
+  // iklan berry milk tampil di ketiga layar
+  const tex = adGif();
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    emissiveMap: tex,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.9,
+    roughness: 0.16,
+    metalness: 0.0,
+  });
+
+  BAR_SCREENS.forEach((board) => {
     // tepi layar bertemu tepi (tumpang 4 mm) supaya tidak ada celah garis
     const zc = board.z;
     const g = new THREE.Group();
@@ -1772,22 +1801,6 @@ function buildBarScreens(parent, p, mats) {
     g.position.set(wallX, SCREEN_Y, zc);
     g.rotation.z = tilt;
     parent.add(g);
-
-    const canvas = document.createElement('canvas');
-    canvas.width = SCREEN_CANVAS_W;
-    canvas.height = SCREEN_CANVAS_H;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex,
-      emissiveMap: tex,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.9,
-      roughness: 0.16,
-      metalness: 0.0,
-    });
 
     // breket dinding: pelat di dinding, dua lengan, lalu pelat VESA tipis
     const MOUNT = 0.07; // jarak punggung layar dari dinding
@@ -1803,22 +1816,13 @@ function buildBarScreens(parent, p, mats) {
     panels.name = 'bar-screen-panel';
     panels.castShadow = false;
     g.add(panels);
-
-    screens.push({
-      ctx,
-      tex,
-      boards: [board.board % SCREEN_BOARDS.length, (board.board + 1) % SCREEN_BOARDS.length],
-      offset: i * 1.9, // tiap layar berganti menu sedikit berbeda waktu
-    });
   });
-
-  screens.forEach((screen) => drawScreenFrame(screen, 0));
 
   let last = -1;
   return (time) => {
-    if (time - last < 1 / SCREEN_FPS) return;
+    if (time - last < 1 / AD_GIF_FPS) return;
     last = time;
-    for (const screen of screens) drawScreenFrame(screen, time);
+    tex.needsUpdate = true; // ambil frame GIF yang sedang berjalan
   };
 }
 
