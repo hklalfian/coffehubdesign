@@ -1685,6 +1685,17 @@ function adVideo() {
     const p = adVideoEl.play();
     if (p && typeof p.catch === 'function') p.catch(() => {});
 
+    // pastikan iklan nyala lagi setelah tab kembali terlihat
+    if (!adVideoEl._visBound) {
+      adVideoEl._visBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && adVideoEl && adVideoEl.paused) {
+          const pp = adVideoEl.play();
+          if (pp && typeof pp.catch === 'function') pp.catch(() => {});
+        }
+      });
+    }
+
     adVideoTexture = new THREE.VideoTexture(adVideoEl);
     adVideoTexture.colorSpace = THREE.SRGBColorSpace;
   }
@@ -1745,11 +1756,14 @@ function buildBarScreens(parent, p, mats) {
     g.add(panels);
   });
 
-  // VideoTexture memperbarui sendiri; tetap jaga video tetap putar
+  // Jaga video tetap putar dan paksa upload frame tiap render
   return (time) => {
-    if (adVideoEl && adVideoEl.paused) {
-      const p = adVideoEl.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
+    if (adVideoEl) {
+      if (adVideoEl.paused) {
+        const p = adVideoEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+      try { tex.update(); } catch (e) {}
     }
   };
 }
