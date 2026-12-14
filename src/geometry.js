@@ -1280,11 +1280,14 @@ function buildBarista(parent, p, mats) {
  */
 const SCREEN_W = 0.58; // lebar satu layar (m), 16:9
 const SCREEN_H = (SCREEN_W * 9) / 16;
-const SCREEN_Y = 1.64; // titik tengah baris layar
-const SCREEN_EDGE_Z = -3.22; // tepi layar pertama, 5 cm dari kusen pintu
+const SCREEN_Y = 1.68; // titik tengah baris layar, sedikit menempel atap
 
-// tiap layar memutar dua menu bergantian, jadi empat menu tetap terlihat
-const BAR_SCREENS = [0, 1, 2];
+// dua layar di kiri pintu, satu layar di kanan pintu; z diset langsung
+const BAR_SCREENS = [
+  { z: -1.85, board: 0 }, // kanan pintu (sisi utara)
+  { z: -4.1, board: 1 }, // kiri pintu (sisi selatan), layar pertama
+  { z: -4.68, board: 2 }, // kiri pintu, layar kedua
+];
 
 const SCREEN_BOARDS = [
   {
@@ -1586,9 +1589,9 @@ function buildBarScreens(parent, p, mats) {
   const tilt = 0.13; // menunduk sedikit ke arah bar
   const screens = [];
 
-  BAR_SCREENS.forEach((boardIndex, i) => {
+  BAR_SCREENS.forEach((board, i) => {
     // tepi layar bertemu tepi (tumpang 4 mm) supaya tidak ada celah garis
-    const zc = SCREEN_EDGE_Z - SCREEN_W / 2 - i * (SCREEN_W - 0.004);
+    const zc = board.z;
     const g = new THREE.Group();
     g.name = 'bar-screen';
     g.position.set(wallX, SCREEN_Y, zc);
@@ -1621,7 +1624,7 @@ function buildBarScreens(parent, p, mats) {
     screens.push({
       ctx,
       tex,
-      boards: [boardIndex % SCREEN_BOARDS.length, (boardIndex + 1) % SCREEN_BOARDS.length],
+      boards: [board.board % SCREEN_BOARDS.length, (board.board + 1) % SCREEN_BOARDS.length],
       offset: i * 1.9, // tiap layar berganti menu sedikit berbeda waktu
     });
   });
