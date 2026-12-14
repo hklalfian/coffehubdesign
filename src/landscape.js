@@ -88,6 +88,30 @@ const TREE_LAYOUT = [
   { x: -0.528, z: 1.376, s: 1.25, r: 3.76 },
 ];
 
+/**
+ * Dinding beton rendah (65 cm) di halaman depan: dari pohon yang tepat di
+ * samping kios ke pohon di sebelah kirinya, dilihat dari sisi jalan. Sumbu
+ * dinding mengikuti garis yang menghubungkan kedua batang pohon itu.
+ */
+const GARDEN_WALL = {
+  a: { x: -0.528, z: 1.376 }, // pohon di samping kios (kanan, dari sisi jalan)
+  b: { x: -8.133, z: 1.113 }, // pohon sebelah kirinya
+  height: 0.65, // tinggi total termasuk tutup atas
+  thickness: 0.16,
+  capThickness: 0.06,
+  capOverhang: 0.03, // tutup atas sedikit lebih lebar dari badan dinding
+};
+
+/** Jarak titik (x,z) ke garis dinding beton, dipakai semak & rumput liar. */
+function distanceToGardenWall(x, z) {
+  const { a, b } = GARDEN_WALL;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len2 = dx * dx + dz * dz;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len2)) : 0;
+  return Math.hypot(x - (a.x + t * dx), z - (a.z + t * dz));
+}
+
 function angleDelta(a, b) {
   const d = Math.abs(a - b) % (Math.PI * 2);
   return d > Math.PI ? Math.PI * 2 - d : d;
@@ -321,6 +345,44 @@ function buildRoad(mats) {
   return road;
 }
 
+/**
+ * Dinding beton rendah 65 cm: badan beton + tutup atas yang sedikit menonjol.
+ * Panjangnya diambil dari jarak kedua pohon, jadi ujung dinding masuk ke
+ * batang pohon kiri dan kanan.
+ */
+function buildGardenWall(mats) {
+  const { a, b, height, thickness, capThickness, capOverhang } = GARDEN_WALL;
+  const g = new THREE.Group();
+  g.name = 'garden-wall';
+
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz);
+  const cx = (a.x + b.x) / 2;
+  const cz = (a.z + b.z) / 2;
+  const rotY = Math.atan2(-dz, dx);
+  const bodyH = height - capThickness;
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(len, bodyH, thickness), mats.curb);
+  body.position.set(cx, bodyH / 2, cz);
+  body.rotation.y = rotY;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+
+  const cap = new THREE.Mesh(
+    new THREE.BoxGeometry(len + 0.06, capThickness, thickness + capOverhang * 2),
+    mats.plinth,
+  );
+  cap.position.set(cx, bodyH + capThickness / 2, cz);
+  cap.rotation.y = rotY;
+  cap.castShadow = true;
+  cap.receiveShadow = true;
+  g.add(cap);
+
+  return g;
+}
+
 /* --------------------------------------------------------------- modul */
 
 export function createLandscape(mats, { seed = 88117 } = {}) {
@@ -380,6 +442,9 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
   // jalan raya melintang 5 m di depan sisi S1
   group.add(buildRoad(mats));
 
+  // dinding beton rendah di halaman depan, dari pohon samping kios ke kiri
+  group.add(buildGardenWall(mats));
+
   const items = [];
   const trees = []; // pohon tetap (dipakai LOD, angin, dan uplight)
   const bushes = []; // semak hias yang bisa digeser pemakai
@@ -406,6 +471,8 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
   const bushBlocked = (x, z) => {
     // beri jarak 0,95 m dari kanstin/trotoar supaya dahan tidak menjorok ke jalan
     if (z > ROAD_CLEAR.z0 - 0.95 && z < ROAD_CLEAR.z1 + 0.95) return true;
+    // jangan tanam semak menembus dinding beton rendah
+    if (distanceToGardenWall(x, z) < 1.15) return true;
     if (inBushBusy(x, z)) return true;
     for (const s of bushSpots) if (Math.hypot(x - s.x, z - s.z) < 1.6) return true;
     return false;
@@ -477,6 +544,8 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
     if (x > -3.6 && x < 6.6 && z > -7.4 && z < 1.6) continue;
     // hindari badan jalan raya, kanstin, dan trotoar
     if (z > ROAD_CLEAR.z0 && z < ROAD_CLEAR.z1) continue;
+    // hindari badan dinding beton rendah
+    if (distanceToGardenWall(x, z) < 0.34) continue;
     dummy.position.set(x, 0, z);
     dummy.rotation.set(0, rnd() * Math.PI, 0);
     const s = 0.18 + rnd() * 0.24;
@@ -528,6 +597,7 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
       const manual = !!item.userData.manual;
       const clearSpot = (nx, nz) =>
         !nearFootprint(poly, nx, nz, manual ? 0.35 : 1.1) &&
+        distanceToGardenWall(nx, nz) > reach + GAP &&
         (manual ||
           (!inBushBusy(nx, nz) &&
             !(nz > ROAD_CLEAR.z0 - 0.95 && nz < ROAD_CLEAR.z1 + 0.95))) &&

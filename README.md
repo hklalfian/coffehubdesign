@@ -43,6 +43,8 @@ npm run preview  # cek hasil build
 - Semak dan meja+kursi bisa digeser. Posisinya disimpan di `localStorage`
   (kunci `coffehub.posisi.v4`).
 - Susunan default ada di `layout.js` (semak) dan `seating.js` (meja).
+- Dinding beton rendah 65 cm di halaman depan dibangun dari `GARDEN_WALL`
+  (`landscape.js`): dari pohon di samping kios ke pohon sebelah kirinya.
 - Geometri dibangun ulang hanya saat palet atau atap berubah; pergeseran objek
   tidak membangun ulang model.
 
