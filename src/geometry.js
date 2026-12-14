@@ -1362,13 +1362,13 @@ function buildBarista(parent, p, mats) {
  */
 const SCREEN_W = 0.58; // lebar satu layar (m), 16:9
 const SCREEN_H = (SCREEN_W * 9) / 16;
-const SCREEN_Y = 1.68; // titik tengah baris layar, sedikit menempel atap
+const SCREEN_Y = 1.8; // titik tengah baris layar, mepet atap
 
 // dua layar di kiri pintu, satu layar di kanan pintu; z diset langsung
 const BAR_SCREENS = [
   { z: -1.85, board: 0 }, // kanan pintu (sisi utara)
-  { z: -4.1, board: 1 }, // kiri pintu (sisi selatan), layar pertama
-  { z: -4.68, board: 2 }, // kiri pintu, layar kedua
+  { z: -3.55, board: 1 }, // kiri pintu (sisi selatan), layar pertama
+  { z: -4.13, board: 2 }, // kiri pintu, layar kedua
 ];
 
 const SCREEN_BOARDS = [
