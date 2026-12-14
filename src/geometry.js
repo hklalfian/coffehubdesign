@@ -884,6 +884,7 @@ export function buildModel(rawParams, mats) {
   // papan nama kembar di atas pintu masuk, berseberangan dengan fasad depan
   buildEntranceSign(group, edges[3], h, t, mats, (doorU0 + doorU1) / 2, signSize);
   buildFrontYard(group, edges[FRONT_EDGE], h, mats);
+  buildPpobStand(group, p, mats);
 
   // --- wastafel luar di ujung belakang (S5, sisi dapur)
   buildWashStation(group, edges[4], h, mats);
@@ -901,6 +902,7 @@ export function buildModel(rawParams, mats) {
       child.name === 'yard-pad' ||
       child.name === 'yard-ground' ||
       child.name === 'grade-base' ||
+      child.name === 'ppob-stand-ground' ||
       child.name === 'wash-station'
     )
       continue;
@@ -2161,6 +2163,39 @@ function buildWashStation(parent, edge, h, mats) {
   rod(mats.chrome, V(0, 0.07, 0.22), V(0, 0.012, 0.22), 0.022);
 
   return g;
+}
+
+/**
+ * Pijakan pelanggan di depan jendela layanan PPOB (S2). Bentuknya mengikuti
+ * deck bukaan bar: alas beton setinggi kontainer, papan kayu, lis hitam, dan
+ * satu anak tangga beton. Pelanggan bisa berdiri sejajar jendela layanan.
+ */
+function buildPpobStand(parent, p, mats) {
+  const deckDepth = 1.05;
+  const deckW = p.mainWidth + 0.08; // 1,58 m, selebar jendela layanan
+  const deckH = 0.12;
+  const x0 = p.mainLength + 0.02; // mulai tepat di luar muka dinding S2
+  const xc = x0 + deckDepth / 2;
+  const zc = -p.mainWidth / 2;
+
+  // alas beton: tidak ikut terangkat bersama kontainer
+  const base = new THREE.Group();
+  base.name = 'ppob-stand-ground';
+  parent.add(base);
+  addBox(base, mats.plinth, deckDepth - 0.04, BASE_LIFT, deckW - 0.04, xc, BASE_LIFT / 2, zc);
+
+  // papan deck kayu + lis hitam di muka
+  addBox(parent, mats.deck, deckDepth, deckH, deckW, xc, deckH / 2, zc);
+  addBox(parent, mats.holo, 0.024, deckH + 0.01, deckW, x0 + deckDepth + 0.006, deckH / 2, zc);
+
+  // anak tangga beton 20 cm, selebar badan deck
+  addBox(base, mats.plinth, 0.34, 0.2, deckW * 0.72, x0 + deckDepth + 0.17, 0.1, zc);
+
+  // dua pot kecil di ujung deck, seperti di deck bar
+  for (const z of [zc - deckW / 2 + 0.16, zc + deckW / 2 - 0.16]) {
+    addBox(parent, mats.planter, 0.26, 0.26, 0.26, x0 + deckDepth - 0.2, deckH + 0.13, z);
+    addBox(parent, mats.counterBody, 0.2, 0.02, 0.2, x0 + deckDepth - 0.2, deckH + 0.27, z);
+  }
 }
 
 function buildEntrance(parent, p, mats, ctx) {
