@@ -469,14 +469,25 @@ function addPipe(parent, material, a, b, radius, seg = 14) {
 }
 
 /**
- * Perpipaan buangan dari kontainer ke parit pinggir jalan. Dua pipa PVC
- * sejajar keluar dari dinding depan kios, ditumpu blok beton kecil, lalu
- * turun masuk ke dalam saluran.
+ * Perpipaan buangan dari kontainer ke parit pinggir jalan. Pipa tidak
+ * menembus dinding di atas lantai lagi: keduanya keluar dari bawah kontainer,
+ * berjalan di atas tanah, lalu tertutup pijakan beton rendah yang menyambung
+ * ke deck bukaan bar. Yang terlihat hanya ujung turunnya di dalam parit.
  */
 const DRAIN_PIPES = [
-  { x: 2.08, r: 0.055, flow: 0.16, inlet: 0.56 }, // limbah dapur, 110 mm
-  { x: 2.42, r: 0.027, flow: 0.14, inlet: 0.5 }, // bak cuci, 50 mm
+  { x: 2.08, r: 0.055, y: 0.048 }, // limbah dapur, 110 mm
+  { x: 2.42, r: 0.027, y: 0.045 }, // bak cuci, 50 mm
 ];
+
+// pijakan beton penutup pipa: dari dinding depan kios sampai bibir parit,
+// setinggi 12 cm supaya enak dipijak dan seluruh pipa tersembunyi di bawahnya
+const DRAIN_STEP = {
+  x0: 1.76, // selebar bukaan bar (1,76–2,74 m)
+  x1: 2.74,
+  z0: 0.02, // menempel muka dinding depan
+  z1: 2.7, // menonjol sedikit menutup bibir parit
+  h: 0.12,
+};
 
 function buildDrainPipes(mats) {
   const g = new THREE.Group();
@@ -488,56 +499,56 @@ function buildDrainPipes(mats) {
     metalness: 0.04,
   });
 
-  const zWall = 0.12; // jarak pipa dari dinding depan
-  const zOut = DRAIN.z0 + DRAIN.wall * 0.5 + 0.16; // titik turun ke saluran
+  const zIn = -0.2; // mulai di bawah lantai kontainer, jadi tidak terlihat
+  const zOut = DRAIN_STEP.z1 - 0.15; // turun di dalam pijakan, tepat di bibir saluran
   const waterY = -DRAIN.depth + 0.14;
 
-  // alas beton di ujung pipa, tempat kedua pipa masuk ke saluran
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.04, 0.55), mats.plinth);
-  apron.position.set((DRAIN_PIPES[0].x + DRAIN_PIPES[1].x) / 2, 0.02, DRAIN.z0 - 0.18);
-  apron.receiveShadow = true;
-  g.add(apron);
+  // pijakan beton: menutup kedua pipa, jadi permukaannya bersih
+  const stepW = DRAIN_STEP.x1 - DRAIN_STEP.x0;
+  const stepD = DRAIN_STEP.z1 - DRAIN_STEP.z0;
+  const step = new THREE.Mesh(
+    new THREE.BoxGeometry(stepW, DRAIN_STEP.h, stepD),
+    mats.plinth,
+  );
+  step.name = 'drain-step';
+  step.position.set(
+    (DRAIN_STEP.x0 + DRAIN_STEP.x1) / 2,
+    DRAIN_STEP.h / 2,
+    (DRAIN_STEP.z0 + DRAIN_STEP.z1) / 2,
+  );
+  step.castShadow = true;
+  step.receiveShadow = true;
+  g.add(step);
+
+  // papan kayu di atas beton, sama seperti deck di depan bukaan bar
+  const plank = new THREE.Mesh(
+    new THREE.BoxGeometry(stepW - 0.06, 0.022, stepD - 0.06),
+    mats.deck,
+  );
+  plank.position.set(step.position.x, DRAIN_STEP.h + 0.011, step.position.z);
+  plank.receiveShadow = true;
+  g.add(plank);
+
+  // garis nat tipis di papan supaya terbaca sebagai papan sambung
+  for (const f of [0.3, 0.62]) {
+    const groove = new THREE.Mesh(new THREE.BoxGeometry(stepW - 0.08, 0.012, 0.012), mats.holo);
+    groove.position.set(step.position.x, DRAIN_STEP.h + 0.02, DRAIN_STEP.z0 + stepD * f);
+    g.add(groove);
+  }
 
   for (const pipe of DRAIN_PIPES) {
     const V = (y, z) => new THREE.Vector3(pipe.x, y, z);
 
-    // flens di dinding + turunan pendek ke bawah
-    const collar = new THREE.Mesh(
-      new THREE.CylinderGeometry(pipe.r + 0.022, pipe.r + 0.022, 0.05, 16),
-      mats.plinth,
-    );
-    collar.rotation.x = Math.PI / 2;
-    collar.position.set(pipe.x, pipe.inlet, 0.01);
-    g.add(collar);
-
-    addPipe(g, pvc, V(pipe.inlet, 0.02), V(pipe.inlet, zWall), pipe.r);
-    addPipe(g, pvc, V(pipe.inlet, zWall), V(pipe.flow, zWall), pipe.r);
-    addPipe(g, pvc, V(pipe.flow, zWall), V(pipe.flow, zOut), pipe.r);
-    addPipe(g, pvc, V(pipe.flow, zOut), V(waterY, zOut), pipe.r);
+    // jalur datar di atas tanah, seluruhnya di bawah pijakan
+    addPipe(g, pvc, V(pipe.y, zIn), V(pipe.y, zOut), pipe.r);
+    // ujung turun masuk ke genangan parit
+    addPipe(g, pvc, V(pipe.y, zOut), V(waterY, zOut), pipe.r);
 
     // sambungan elbow: bola kecil menutup sudut
-    for (const [y, z] of [
-      [pipe.flow, zWall],
-      [pipe.flow, zOut],
-      [pipe.inlet, zWall],
-    ]) {
-      const joint = new THREE.Mesh(new THREE.SphereGeometry(pipe.r * 1.06, 12, 10), pvc);
-      joint.position.set(pipe.x, y, z);
-      joint.castShadow = true;
-      g.add(joint);
-    }
-
-    // blok beton penumpu di sepanjang pipa
-    for (const z of [0.65, 1.35, 2.05]) {
-      const saddle = new THREE.Mesh(
-        new THREE.BoxGeometry(pipe.r * 3, pipe.flow - pipe.r, 0.12),
-        mats.plinth,
-      );
-      saddle.position.set(pipe.x, (pipe.flow - pipe.r) / 2, z);
-      saddle.castShadow = true;
-      saddle.receiveShadow = true;
-      g.add(saddle);
-    }
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(pipe.r * 1.06, 12, 10), pvc);
+    joint.position.set(pipe.x, pipe.y, zOut);
+    joint.castShadow = true;
+    g.add(joint);
   }
 
   return g;
@@ -746,7 +757,14 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
     if (distanceToGardenWall(x, z) < 0.34) continue;
     // hindari badan parit dan jalur pipa buangan
     if (z > DRAIN.z0 - 0.25 && z < DRAIN.z1 + 0.25) continue;
-    if (x > 1.75 && x < 2.75 && z > -0.2 && z < DRAIN.z0) continue;
+    // hindari pijakan beton penutup pipa buangan
+    if (
+      x > DRAIN_STEP.x0 - 0.2 &&
+      x < DRAIN_STEP.x1 + 0.2 &&
+      z > DRAIN_STEP.z0 - 0.2 &&
+      z < DRAIN_STEP.z1 + 0.2
+    )
+      continue;
     dummy.position.set(x, 0, z);
     dummy.rotation.set(0, rnd() * Math.PI, 0);
     const s = 0.18 + rnd() * 0.24;
