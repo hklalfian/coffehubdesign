@@ -61,7 +61,15 @@ export function makeTreeGroup(mats, spot, rnd) {
   options.leaves.sizeVariance = 0.55 + rnd() * 0.25;
   options.bark.tint = 0xb8a084 + Math.floor(rnd() * 0x101010);
   options.branch.children[0] = Math.max(4, options.branch.children[0] + Math.round((rnd() - 0.5) * 2));
-  options.branch.angle[1] = 48 + rnd() * 16;
+  // batang utama lebih tebal
+  options.branch.radius[0] *= 1.45;
+  options.branch.radius[1] *= 1.2;
+  // percabangan lebih tegak dan mulai lebih tinggi, supaya tidak menabrak
+  // kontainer di samping; tajuk di atas kontainer boleh tetap lebat
+  options.branch.angle[1] = 38 + rnd() * 12;
+  options.branch.angle[2] = 48 + rnd() * 10;
+  options.branch.start[1] = 0.55 + rnd() * 0.1;
+  options.branch.start[2] = 0.4 + rnd() * 0.1;
   options.branch.gnarliness[1] = 0.08 + rnd() * 0.09;
 
   const tree = new Tree();
@@ -106,7 +114,7 @@ export function makeTreeGroup(mats, spot, rnd) {
   impostor.name = 'tree-lod';
   impostor.visible = false;
 
-  const trunkGeo = new THREE.CylinderGeometry(0.045, 0.12, targetH * 0.46, 7);
+  const trunkGeo = new THREE.CylinderGeometry(0.065, 0.175, targetH * 0.46, 7);
   const trunk = new THREE.Mesh(trunkGeo, mats.bark);
   trunk.position.y = targetH * 0.23;
   trunk.castShadow = true;
