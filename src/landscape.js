@@ -378,6 +378,172 @@ function buildRoad(mats) {
 }
 
 /**
+ * Parit beton pinggir jalan: saluran terbuka 42 cm, dalam 42 cm, sejajar
+ * trotoar. Di jalur pejalan dari trotoar ke kios dipasang tutup beton berslot
+ * supaya tetap bisa dilalui.
+ */
+const DRAIN = {
+  x0: -26,
+  x1: 26,
+  z0: 2.54,
+  z1: 2.96,
+  wall: 0.09,
+  depth: 0.42,
+  lip: 0.05, // bibir beton di atas tanah
+  cover: { x0: -2.75, x1: 1.15 }, // tutup di jalur pejalan
+};
+
+function buildDrain(mats) {
+  const g = new THREE.Group();
+  g.name = ' roadside-drain';
+
+  const len = DRAIN.x1 - DRAIN.x0;
+  const cx = (DRAIN.x0 + DRAIN.x1) / 2;
+  const cz = (DRAIN.z0 + DRAIN.z1) / 2;
+  const w = DRAIN.z1 - DRAIN.z0;
+  const top = DRAIN.lip;
+  const bottom = -DRAIN.depth;
+  const wallH = top - bottom;
+
+  // dasar saluran
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, w), mats.plinth);
+  floor.position.set(cx, bottom + 0.05, cz);
+  floor.receiveShadow = true;
+  g.add(floor);
+
+  // dua dinding saluran, beton rapi
+  const wallGeos = [];
+  for (const z of [DRAIN.z0 + DRAIN.wall / 2, DRAIN.z1 - DRAIN.wall / 2]) {
+    const geo = new THREE.BoxGeometry(len, wallH, DRAIN.wall);
+    geo.translate(cx, bottom + wallH / 2, z);
+    wallGeos.push(geo);
+  }
+  const walls = new THREE.Mesh(mergeGeometries(wallGeos, false), mats.curb);
+  wallGeos.forEach((geo) => geo.dispose());
+  walls.castShadow = true;
+  walls.receiveShadow = true;
+  g.add(walls);
+
+  // genangan tipis di dasar saluran
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: 0x2c3a33,
+    roughness: 0.16,
+    metalness: 0.1,
+    envMapIntensity: 1.2,
+  });
+  const waterGeo = new THREE.PlaneGeometry(len, w - DRAIN.wall * 2 - 0.01);
+  waterGeo.rotateX(-Math.PI / 2);
+  const water = new THREE.Mesh(waterGeo, waterMat);
+  water.position.set(cx, bottom + 0.12, cz);
+  water.receiveShadow = true;
+  g.add(water);
+
+  // tutup beton berslot di jalur pejalan
+  const coverLen = DRAIN.cover.x1 - DRAIN.cover.x0;
+  const slots = 5;
+  const gap = 0.05;
+  const lidW = (coverLen - gap * (slots - 1)) / slots;
+  for (let i = 0; i < slots; i++) {
+    const x = DRAIN.cover.x0 + lidW / 2 + i * (lidW + gap);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(lidW, 0.07, w + 0.04), mats.plinth);
+    lid.position.set(x, top + 0.035, cz);
+    lid.castShadow = true;
+    lid.receiveShadow = true;
+    g.add(lid);
+  }
+
+  return g;
+}
+
+/** Batang silinder dari titik a ke b (dipakai untuk pipa PVC). */
+function addPipe(parent, material, a, b, radius, seg = 14) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length() || 0.001;
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, seg), material);
+  mesh.position.copy(a).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+/**
+ * Perpipaan buangan dari kontainer ke parit pinggir jalan. Dua pipa PVC
+ * sejajar keluar dari dinding depan kios, ditumpu blok beton kecil, lalu
+ * turun masuk ke dalam saluran.
+ */
+const DRAIN_PIPES = [
+  { x: 2.08, r: 0.055, flow: 0.16, inlet: 0.56 }, // limbah dapur, 110 mm
+  { x: 2.42, r: 0.027, flow: 0.14, inlet: 0.5 }, // bak cuci, 50 mm
+];
+
+function buildDrainPipes(mats) {
+  const g = new THREE.Group();
+  g.name = 'drain-pipes';
+
+  const pvc = new THREE.MeshStandardMaterial({
+    color: 0x9ea4a6,
+    roughness: 0.46,
+    metalness: 0.04,
+  });
+
+  const zWall = 0.12; // jarak pipa dari dinding depan
+  const zOut = DRAIN.z0 + DRAIN.wall * 0.5 + 0.16; // titik turun ke saluran
+  const waterY = -DRAIN.depth + 0.14;
+
+  // alas beton di ujung pipa, tempat kedua pipa masuk ke saluran
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.04, 0.55), mats.plinth);
+  apron.position.set((DRAIN_PIPES[0].x + DRAIN_PIPES[1].x) / 2, 0.02, DRAIN.z0 - 0.18);
+  apron.receiveShadow = true;
+  g.add(apron);
+
+  for (const pipe of DRAIN_PIPES) {
+    const V = (y, z) => new THREE.Vector3(pipe.x, y, z);
+
+    // flens di dinding + turunan pendek ke bawah
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(pipe.r + 0.022, pipe.r + 0.022, 0.05, 16),
+      mats.plinth,
+    );
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(pipe.x, pipe.inlet, 0.01);
+    g.add(collar);
+
+    addPipe(g, pvc, V(pipe.inlet, 0.02), V(pipe.inlet, zWall), pipe.r);
+    addPipe(g, pvc, V(pipe.inlet, zWall), V(pipe.flow, zWall), pipe.r);
+    addPipe(g, pvc, V(pipe.flow, zWall), V(pipe.flow, zOut), pipe.r);
+    addPipe(g, pvc, V(pipe.flow, zOut), V(waterY, zOut), pipe.r);
+
+    // sambungan elbow: bola kecil menutup sudut
+    for (const [y, z] of [
+      [pipe.flow, zWall],
+      [pipe.flow, zOut],
+      [pipe.inlet, zWall],
+    ]) {
+      const joint = new THREE.Mesh(new THREE.SphereGeometry(pipe.r * 1.06, 12, 10), pvc);
+      joint.position.set(pipe.x, y, z);
+      joint.castShadow = true;
+      g.add(joint);
+    }
+
+    // blok beton penumpu di sepanjang pipa
+    for (const z of [0.65, 1.35, 2.05]) {
+      const saddle = new THREE.Mesh(
+        new THREE.BoxGeometry(pipe.r * 3, pipe.flow - pipe.r, 0.12),
+        mats.plinth,
+      );
+      saddle.position.set(pipe.x, (pipe.flow - pipe.r) / 2, z);
+      saddle.castShadow = true;
+      saddle.receiveShadow = true;
+      g.add(saddle);
+    }
+  }
+
+  return g;
+}
+
+/**
  * Dinding beton rendah 65 cm: badan beton + tutup atas yang sedikit menonjol.
  * Panjangnya diambil dari jarak kedua pohon, jadi ujung dinding masuk ke
  * batang pohon kiri dan kanan.
@@ -470,6 +636,10 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
 
   // dinding beton rendah di halaman depan, dari pohon samping kios ke kiri
   group.add(buildGardenWall(mats));
+
+  // parit pinggir jalan + perpipaan buangan dari kios ke parit
+  group.add(buildDrain(mats));
+  group.add(buildDrainPipes(mats));
 
   const items = [];
   const trees = []; // pohon tetap (dipakai LOD, angin, dan uplight)
@@ -574,6 +744,9 @@ export function createLandscape(mats, { seed = 88117 } = {}) {
     if (z > ROAD_CLEAR.z0 && z < ROAD_CLEAR.z1) continue;
     // hindari badan dinding beton rendah
     if (distanceToGardenWall(x, z) < 0.34) continue;
+    // hindari badan parit dan jalur pipa buangan
+    if (z > DRAIN.z0 - 0.25 && z < DRAIN.z1 + 0.25) continue;
+    if (x > 1.75 && x < 2.75 && z > -0.2 && z < DRAIN.z0) continue;
     dummy.position.set(x, 0, z);
     dummy.rotation.set(0, rnd() * Math.PI, 0);
     const s = 0.18 + rnd() * 0.24;

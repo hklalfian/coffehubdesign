@@ -27,7 +27,7 @@ npm run preview  # cek hasil build
 | `geometry.js` | Bangunan kontainer: dinding, atap, bukaan bar, papan nama |
 | `solar.js`, `lightning.js` | Panel surya dan penangkal petir |
 | `sign.js` | Papan nama huruf timbul (muka + pelat punggung + halo) |
-| `landscape.js` | Pohon tetap, semak, rumput, jalan, dan pengecekan tabrakan |
+| `landscape.js` | Pohon tetap, semak, rumput, jalan, parit + pipa, dan pengecekan tabrakan |
 | `tree.js` | Pembuat pohon/semak EZ-Tree |
 | `seating.js` | Meja lipat + kursi Kermit (22 pair) |
 | `stringlights.js` | Tiang lampu tali + kabel lampu kuning di atas area duduk |
