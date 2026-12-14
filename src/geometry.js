@@ -1539,7 +1539,7 @@ function drawScreenFrame(screen, time) {
  * Wastafel dinding belakang bar, satu di kanan pintu dan satu di kiri pintu.
  * Bentuknya mengikuti wastafel luar (S5): bak stainless berongga dengan bibir
  * lipat, kran dinding sederhana (pipa lurus keluar dinding), saringan
- * pembuangan, dan sabun gantung.
+ * pembuangan, sabun gantung, dan P-trap.
  * Versi ringkas: bak 0,30 m dalam (luar 0,38 m) dan moncong kran 0,22 m, jadi
  * jalur kerja barista tetap lega.
  */
@@ -1660,31 +1660,6 @@ function buildBarSinks(parent, p, mats) {
     rod(mats.chrome, V(0, 0.55, 0.06), V(0, floorY + 0.02, 0.06), 0.018);
     elbow(0, floorY + 0.02, 0.06);
 
-    /* --- rak dinding di atas bak: tidak makan ruang kerja --- */
-    const rackY = rimY + 0.42;
-    panel(mats.steel, bw * 0.86, 0.014, 0.16, 0, rackY, 0.1, 0.006);
-    for (const sx of [-1, 1]) {
-      rod(mats.steel, V(sx * bw * 0.4, rackY, 0.02), V(sx * bw * 0.4, rackY, 0.18), 0.006);
-      rod(mats.steel, V(sx * bw * 0.4, rackY, 0.18), V(sx * bw * 0.4, rackY - 0.09, 0.18), 0.006);
-    }
-    if (isGlass) {
-      // gelas bersih terbalik di rak
-      for (let i = 0; i < 3; i++) {
-        const dx = (i - 1) * 0.13;
-        addCylinder(g, mats.cup, 0.028, 0.024, 0.085, dx, rackY + 0.05, 0.1, 12);
-      }
-    } else {
-      // piring dan mangkuk berdiri di rak
-      for (let i = 0; i < 3; i++) {
-        const dx = (i - 1) * 0.17;
-        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.016, 18), mats.cup);
-        plate.rotation.x = Math.PI / 2 - 0.18;
-        plate.position.set(dx, rackY + 0.09, 0.075);
-        plate.castShadow = true;
-        g.add(plate);
-      }
-      addCylinder(g, mats.cup, 0.055, 0.05, 0.04, bw * 0.28, rackY + 0.027, 0.1, 14);
-    }
   });
 }
 
