@@ -1663,23 +1663,35 @@ function buildBarSinks(parent, p, mats) {
   });
 }
 
-/* ---------- iklan TV: GIF berry milk dari folder public/ads ---------- */
+/* ---------- iklan TV: video berry milk (MP4, animasi andal) ---------- */
 
 /**
- * GIF tidak berputar sendiri di tekstur WebGL: elemen gambarnya beranimasi,
- * jadi tekstur di-upload ulang 16 kali per detik mengikuti frame GIF.
+ * Video diputar di elemen <video> lalu dibungkus VideoTexture. VideoTexture
+ * memperbarui dirinya setiap frame render, jadi iklan bergerak andal.
  * Satu tekstur dipakai bersama oleh ketiga layar.
  */
-const AD_GIF_SRC = './ads/berry-milk-ad.gif';
-const AD_GIF_FPS = 16;
-let adGifTexture = null;
+const AD_VIDEO_SRC = './ads/berry-milk-ad.mp4';
+let adVideoEl = null;
+let adVideoTexture = null;
 
-function adGif() {
-  if (!adGifTexture) {
-    adGifTexture = new THREE.TextureLoader().load(AD_GIF_SRC);
-    adGifTexture.colorSpace = THREE.SRGBColorSpace;
+function adVideo() {
+  if (!adVideoTexture) {
+    adVideoEl = document.createElement('video');
+    adVideoEl.src = AD_VIDEO_SRC;
+    adVideoEl.muted = true;
+    adVideoEl.loop = true;
+    adVideoEl.playsInline = true;
+    adVideoEl.autoplay = true;
+    adVideoEl.style.cssText =
+      'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
+    document.body.appendChild(adVideoEl);
+    const p = adVideoEl.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+
+    adVideoTexture = new THREE.VideoTexture(adVideoEl);
+    adVideoTexture.colorSpace = THREE.SRGBColorSpace;
   }
-  return adGifTexture;
+  return adVideoTexture;
 }
 
 /**
@@ -1691,7 +1703,7 @@ function buildBarScreens(parent, p, mats) {
   const tilt = 0.13; // menunduk sedikit ke arah bar
 
   // iklan berry milk tampil di ketiga layar
-  const tex = adGif();
+  const tex = adVideo();
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
     emissiveMap: tex,
@@ -1726,11 +1738,12 @@ function buildBarScreens(parent, p, mats) {
     g.add(panels);
   });
 
-  let last = -1;
+  // VideoTexture memperbarui sendiri; tetap jaga video tetap putar
   return (time) => {
-    if (time - last < 1 / AD_GIF_FPS) return;
-    last = time;
-    tex.needsUpdate = true; // ambil frame GIF yang sedang berjalan
+    if (adVideoEl && adVideoEl.paused) {
+      const p = adVideoEl.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
   };
 }
 
