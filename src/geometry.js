@@ -874,6 +874,7 @@ export function buildModel(rawParams, mats) {
   buildKitchen(group, p, mats);
   buildBarista(group, p, mats);
   buildBarScreens(group, p, mats);
+  buildBarSinks(group, p, mats);
   buildCashier(group, p, mats);
   buildFridge(group, mats);
   buildPpob(group, p, mats);
@@ -1434,6 +1435,66 @@ function screenCanvas(board) {
   ctx.textAlign = 'left';
 
   return canvas;
+}
+
+/**
+ * Wastafel dinding belakang bar, satu di kanan pintu dan satu di kiri pintu.
+ * Bentuknya ringkas (0,32 m dalam) supaya jalur barista tetap lega, tetapi
+ * cukup lebar untuk cuci tangan dan gelas.
+ */
+const BAR_SINKS = [
+  { z: -1.86, w: 0.6 }, // kanan pintu (sisi utara)
+  { z: -3.71, w: 0.9 }, // kiri pintu (sisi selatan)
+];
+
+function buildBarSinks(parent, p, mats) {
+  const xWall = p.sideWidth - p.wallThickness - 0.012; // muka dalam lapis kayu S4
+  const depth = 0.32;
+  const y0 = FLOOR_THICKNESS;
+  const topY = 0.95; // 85 cm di atas lantai dalam
+
+  for (const sink of BAR_SINKS) {
+    const xc = xWall - depth / 2;
+
+    // kabinet kayu, menggantung 8 cm di atas lantai
+    addBox(
+      parent,
+      mats.counterBody,
+      depth,
+      topY - y0 - 0.08,
+      sink.w,
+      xc,
+      (topY + y0 + 0.08) / 2,
+      sink.z,
+    );
+    // muka kabinet (lis tipis) dan gagang kecil
+    addBox(parent, mats.holo, 0.012, topY - y0 - 0.14, sink.w - 0.06, xWall - depth - 0.005, (topY + y0 + 0.08) / 2, sink.z);
+    addBox(parent, mats.steel, 0.014, 0.02, 0.14, xWall - depth - 0.014, topY - 0.12, sink.z);
+
+    // meja atas dan bak keramik
+    addBox(parent, mats.counterTop, depth + 0.03, 0.04, sink.w + 0.02, xc - 0.015, topY + 0.02, sink.z);
+    addRounded(parent, mats.cup, 0.26, 0.15, sink.w * 0.58, xc - 0.02, topY + 0.115, sink.z, 0.03);
+    addBox(parent, mats.board, 0.2, 0.012, sink.w * 0.46, xc - 0.02, topY + 0.186, sink.z);
+
+    // kran hitam: batang tegak + moncong ke depan
+    const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.27, 12), mats.holo);
+    faucet.position.set(xWall - 0.045, topY + 0.155, sink.z);
+    faucet.castShadow = true;
+    parent.add(faucet);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 12), mats.holo);
+    spout.rotation.z = Math.PI / 2;
+    spout.position.set(xWall - 0.115, topY + 0.28, sink.z);
+    spout.castShadow = true;
+    parent.add(spout);
+    addCylinder(parent, mats.holo, 0.014, 0.014, 0.02, xWall - 0.045, topY + 0.3, sink.z, 12);
+
+    // rak kecil di atas wastafel: sabun dan tisu
+    addBox(parent, mats.counterBody, 0.17, 0.02, sink.w * 0.8, xWall - 0.085, 1.22, sink.z);
+    for (const dz of [-sink.w * 0.22, sink.w * 0.22]) {
+      addCylinder(parent, mats.accent, 0.032, 0.035, 0.14, xWall - 0.085, 1.3, sink.z + dz, 12);
+      addCylinder(parent, mats.steel, 0.009, 0.009, 0.05, xWall - 0.085, 1.395, sink.z + dz, 8);
+    }
+  }
 }
 
 function buildBarScreens(parent, p, mats) {
