@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Atmosfer hidup: pendar matahari/bulan, debu halus yang melayang di cahaya
- * senja, kunang-kunang saat malam, dan sorot lampu dari bawah tajuk pohon.
+ * senja, dan sorot lampu dari bawah tajuk pohon.
  * Semua partikel memakai shader kecil (satu draw call per lapisan) dan
  * mengikuti nilai campuran siang/malam dari environment.js.
  */
@@ -46,7 +46,7 @@ const PARTICLE_VERT = /* glsl */ `
     float depth = clamp(24.0 / max(0.001, -mv.z), 0.35, 2.6);
     gl_PointSize = aSize * uPixelRatio * depth;
 
-    // debu memudar saat malam, kunang-kunang justru menyala & berkedip
+    // debu memudar saat malam
     float twinkle = 0.55 + 0.45 * sin(uTime * (0.6 + aSpeed * 0.8) + aSeed * 5.1);
     vFade = mix(twinkle, 0.0, uNight);
   }
@@ -59,44 +59,6 @@ const DUST_FRAG = /* glsl */ `
     float d = length(gl_PointCoord - vec2(0.5));
     float a = smoothstep(0.5, 0.06, d);
     gl_FragColor = vec4(uColor, a * vFade * 0.42);
-  }
-`;
-
-const FIREFLY_VERT = /* glsl */ `
-  uniform float uTime;
-  uniform float uNight;
-  uniform float uPixelRatio;
-  attribute float aSeed;
-  attribute float aSize;
-  attribute float aAmp;
-  attribute float aSpeed;
-  varying float vFade;
-
-  void main() {
-    vec3 p = position;
-    p.x += sin(uTime * aSpeed + aSeed) * aAmp;
-    p.z += cos(uTime * aSpeed * 0.7 + aSeed * 1.4) * aAmp;
-    p.y += sin(uTime * aSpeed * 0.9 + aSeed * 2.2) * aAmp * 0.55;
-
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    gl_Position = projectionMatrix * mv;
-
-    float depth = clamp(26.0 / max(0.001, -mv.z), 0.4, 2.2);
-    gl_PointSize = aSize * uPixelRatio * depth;
-
-    float blink = sin(uTime * (0.7 + aSpeed * 1.4) + aSeed * 6.2831);
-    vFade = uNight * smoothstep(-0.05, 0.7, blink);
-  }
-`;
-
-const FIREFLY_FRAG = /* glsl */ `
-  uniform vec3 uColor;
-  varying float vFade;
-  void main() {
-    float d = length(gl_PointCoord - vec2(0.5));
-    float core = smoothstep(0.5, 0.0, d);
-    float halo = smoothstep(0.5, 0.12, d) * 0.5;
-    gl_FragColor = vec4(uColor, (core + halo) * vFade);
   }
 `;
 
@@ -207,41 +169,6 @@ export function createAtmosphere(scene, { center = new THREE.Vector3(), sunDir, 
   });
   group.add(dust);
 
-  /* --- kunang-kunang di rumput (malam) --- */
-  const fireflyMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uNight: { value: 0 },
-      uPixelRatio: { value: pixelRatio },
-      uColor: { value: new THREE.Color(0xffc978) },
-    },
-    vertexShader: FIREFLY_VERT,
-    fragmentShader: FIREFLY_FRAG,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-
-  const fireflies = makeParticles({
-    count: 84,
-    geometry: new THREE.BufferGeometry(),
-    material: fireflyMat,
-    name: 'fireflies',
-    size: [7, 15],
-    amp: [0.35, 1.4],
-    speed: [0.14, 0.5],
-    region: () => {
-      const a = Math.random() * Math.PI * 2;
-      const r = 5 + Math.pow(Math.random(), 0.6) * 16;
-      return {
-        x: center.x + Math.cos(a) * r,
-        y: 0.25 + Math.random() * 1.5,
-        z: center.z + Math.sin(a) * r,
-      };
-    },
-  });
-  group.add(fireflies);
-
   /* --- sorot lampu hangat dari bawah tajuk pohon depan (malam) --- */
   const uplights = [];
   for (const tree of trees.slice(-2)) {
@@ -271,11 +198,8 @@ export function createAtmosphere(scene, { center = new THREE.Vector3(), sunDir, 
 
     dustMat.uniforms.uTime.value = time;
     dustMat.uniforms.uNight.value = night;
-    fireflyMat.uniforms.uTime.value = time;
-    fireflyMat.uniforms.uNight.value = night;
 
     dust.visible = night < 0.985;
-    fireflies.visible = night > 0.015;
     sunGlow.visible = night < 0.985;
     moonGlow.visible = night > 0.015;
 

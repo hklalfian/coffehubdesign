@@ -77,7 +77,7 @@ scene.add(camping);
 const stringLights = createStringLights(materials);
 scene.add(stringLights.group);
 
-// atmosfer: pendar matahari/bulan, debu senja, kunang-kunang, uplight pohon
+// atmosfer: pendar matahari/bulan, debu senja, uplight pohon
 const atmosphere = createAtmosphere(scene, {
   center: new THREE.Vector3(2.2, 0, -2.6),
   sunDir: new THREE.Vector3(0.68, 0.4, 0.6).normalize(),

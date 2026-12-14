@@ -24,8 +24,8 @@ dipatuhi selain lisensi library di bawah.
 - Langit/HDRI: dibuat prosedural sebagai peta equirectangular di
   `src/environment.js`, lalu diubah menjadi environment map (PMREM) oleh
   three.js. Tidak ada file HDRI eksternal.
-- Partikel atmosfer (debu, kunang-kunang, pendar matahari/bulan): shader
-  sendiri di `src/atmosphere.js`.
+- Partikel atmosfer (debu dan pendar matahari/bulan): shader sendiri di
+  `src/atmosphere.js`.
 - Logo Bank Syariah Indonesia (`src/assets/bsi-logo.svg`) dipasang sebagai
   hiasan area PPOB atas permintaan pemilik proyek. Logo dan merek tersebut
   milik PT Bank Syariah Indonesia Tbk. dan bukan aset berlisensi bebas.
