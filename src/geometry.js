@@ -213,28 +213,36 @@ function buildBarEquipment(parent, mats, x, zStart, topY) {
   g.name = 'bar-equipment';
   parent.add(g);
 
-  /* --- tumpukan cangkir siap pakai --- */
-  const zc = zStart - 0.86;
-  for (const dx of [-0.1, 0.02, 0.14]) {
+  // Susunan rapi dari sisi kulkas (zStart) ke belakang, dua jalur x,
+  // jarak tetap, tanpa tumpang tindih.
+
+  /* --- tumpukan cangkir siap pakai (dekat kulkas) --- */
+  const zCup = zStart - 0.18;
+  for (const dx of [-0.09, 0.03, 0.15]) {
     for (let i = 0; i < 4; i++) {
-      addCylinder(g, mats.cup, 0.046, 0.037, 0.068, x + dx, topY + 0.036 + i * 0.072, zc, 14);
+      addCylinder(g, mats.cup, 0.046, 0.037, 0.068, x + dx, topY + 0.036 + i * 0.072, zCup, 14);
     }
   }
 
-  /* --- botol sirup dengan pompa --- */
-  const zs = zStart - 1.16;
-  for (const dz of [0, 0.14, 0.28]) {
-    addCylinder(g, mats.accent, 0.033, 0.036, 0.19, x + 0.1, topY + 0.095, zs - dz, 14);
-    addCylinder(g, mats.counterBody, 0.014, 0.014, 0.07, x + 0.1, topY + 0.225, zs - dz, 10);
-    addBox(g, mats.counterBody, 0.05, 0.012, 0.012, x + 0.12, topY + 0.262, zs - dz);
+  /* --- pitcher susu (jalur depan) --- */
+  addCylinder(g, mats.steel, 0.048, 0.04, 0.11, x + 0.12, topY + 0.055, zStart - 0.46, 16);
+
+  /* --- botol sirup dengan pompa (jalur belakang) --- */
+  const zSyrup = zStart - 0.46;
+  for (let i = 0; i < 3; i++) {
+    const dz = i * 0.16;
+    addCylinder(g, mats.accent, 0.033, 0.036, 0.19, x + 0.28, topY + 0.095, zSyrup - dz, 14);
+    addCylinder(g, mats.counterBody, 0.014, 0.014, 0.07, x + 0.28, topY + 0.225, zSyrup - dz, 10);
+    addBox(g, mats.counterBody, 0.05, 0.012, 0.012, x + 0.30, topY + 0.262, zSyrup - dz);
   }
 
-  /* --- pitcher susu, knock box, dan timbangan kecil --- */
-  addCylinder(g, mats.steel, 0.048, 0.04, 0.11, x + 0.12, topY + 0.055, zStart - 0.65, 16);
-  addRounded(g, mats.counterBody, 0.16, 0.11, 0.2, x - 0.04, topY + 0.055, zStart - 1.55, 0.02);
-  const knockBar = addCylinder(g, mats.holo, 0.012, 0.012, 0.18, x - 0.04, topY + 0.115, zStart - 1.55, 10);
+  /* --- knock box (jalur belakang, ujung) --- */
+  addRounded(g, mats.counterBody, 0.16, 0.11, 0.2, x + 0.28, topY + 0.055, zStart - 0.82, 0.02);
+  const knockBar = addCylinder(g, mats.holo, 0.012, 0.012, 0.18, x + 0.28, topY + 0.115, zStart - 0.82, 10);
   knockBar.rotation.x = Math.PI / 2;
-  addRounded(g, mats.holo, 0.12, 0.02, 0.12, x + 0.02, topY + 0.01, zStart - 0.18, 0.006);
+
+  /* --- timbangan kecil (jalur depan, ujung) --- */
+  addRounded(g, mats.holo, 0.12, 0.02, 0.12, x + 0.12, topY + 0.01, zStart - 0.82, 0.006);
 }
 
 /* ---------------------------------------------------------------- dinding */
