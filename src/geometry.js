@@ -1605,7 +1605,7 @@ function drawScreenFrame(screen, time) {
 /**
  * Wastafel dinding belakang bar, satu di kanan pintu dan satu di kiri pintu.
  * Bentuknya mengikuti wastafel luar (S5): bak stainless berongga dengan bibir
- * lipat, kran dinding model biasa (badan tegak + moncong lurus), saringan
+ * lipat, kran dinding sederhana (pipa lurus keluar dinding), saringan
  * pembuangan, dan sabun gantung.
  * Versi ringkas: bak 0,30 m dalam (luar 0,38 m) dan moncong kran 0,22 m, jadi
  * jalur kerja barista tetap lega.
@@ -1691,23 +1691,17 @@ function buildBarSinks(parent, p, mats) {
     rod(mats.chrome, V(-0.032, drainY + 0.007, midZ), V(0.032, drainY + 0.007, midZ), 0.003);
     rod(mats.chrome, V(0, drainY + 0.007, midZ - 0.032), V(0, drainY + 0.007, midZ + 0.032), 0.003);
 
-    /* --- kran dinding model biasa: badan tegak + moncong lurus --- */
-    wallDisc(mats.chrome, 0.045, 0.014, 0, rimY + 0.13, 0.014, 24); // roset dinding
-    rod(mats.chrome, V(0, rimY + 0.13, 0.012), V(0, rimY + 0.13, 0.06), 0.02); // leher keluar dinding
-    addCylinder(g, mats.chrome, 0.018, 0.018, 0.18, 0, rimY + 0.21, 0.06, 18); // badan tegak
-    addCylinder(g, mats.chrome, 0.021, 0.021, 0.012, 0, rimY + 0.306, 0.06, 18); // tutup atas
+    /* --- kran dinding sederhana: pipa lurus keluar dari dinding --- */
+    wallDisc(mats.chrome, 0.045, 0.014, 0, rimY + 0.16, 0.014, 24); // roset dinding
+    rod(mats.chrome, V(0, rimY + 0.16, 0.012), V(0, rimY + 0.16, 0.21), 0.015); // pipa lurus ke depan
+    addCylinder(g, mats.chrome, 0.016, 0.018, 0.03, 0, rimY + 0.146, 0.21, 16); // aerator
+    addCylinder(g, mats.holo, 0.013, 0.013, 0.004, 0, rimY + 0.129, 0.21, 14);
 
-    // moncong lurus ke depan, lalu turun pendek ke atas bak
-    rod(mats.chrome, V(0, rimY + 0.29, 0.06), V(0, rimY + 0.29, 0.21), 0.012);
-    rod(mats.chrome, V(0, rimY + 0.29, 0.21), V(0, rimY + 0.245, 0.21), 0.012);
-    addCylinder(g, mats.chrome, 0.015, 0.017, 0.032, 0, rimY + 0.226, 0.21, 16); // aerator
-    addCylinder(g, mats.holo, 0.012, 0.012, 0.004, 0, rimY + 0.208, 0.21, 14);
-
-    // tuas pengatur air
-    rod(mats.chrome, V(0, rimY + 0.22, 0.06), V(0.05, rimY + 0.255, 0.05), 0.01);
+    // tuas pengatur air: pendek, di atas pipa dekat dinding
+    addCylinder(g, mats.chrome, 0.011, 0.011, 0.022, 0, rimY + 0.184, 0.075, 12);
     const lever = new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 10), mats.chrome);
-    lever.position.set(0.056, rimY + 0.259, 0.049);
-    lever.scale.set(1.5, 0.7, 0.9);
+    lever.position.set(0, rimY + 0.199, 0.075);
+    lever.scale.set(1.4, 0.6, 0.9);
     lever.castShadow = true;
     g.add(lever);
 
