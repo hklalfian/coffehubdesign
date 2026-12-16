@@ -1738,12 +1738,13 @@ function buildBarScreens(parent, p, mats) {
     }
     addBox(g, mats.holo, 0.012, 0.26, 0.26, -0.008 - MOUNT + 0.006, 0, 0);
 
-    // bezel tipis hitam 0,5 cm di sekeliling layar
+    // bezel tipis hitam 0,5 cm di sekeliling layar, ditaruh di belakang
+    // panel supaya tidak menutupi layar
     const bezel = new THREE.Mesh(
       new THREE.BoxGeometry(0.012, SCREEN_H + 0.01, SCREEN_W + 0.01),
       mats.holo,
     );
-    bezel.position.x = -0.006 - MOUNT - 0.002;
+    bezel.position.x = -MOUNT - 0.003;
     bezel.name = 'bar-screen-bezel';
     bezel.castShadow = false;
     g.add(bezel);
