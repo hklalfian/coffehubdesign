@@ -1660,46 +1660,55 @@ function buildBarSinks(parent, p, mats) {
   });
 }
 
-/* ---------- iklan TV: video berry milk (MP4, animasi andal) ---------- */
+/* ---------- iklan TV: lembar bingkai berry milk (80 bingkai, animasi andal) ---------- */
 
 /**
- * Video diputar di elemen <video> lalu dibungkus VideoTexture. VideoTexture
- * memperbarui dirinya setiap frame render, jadi iklan bergerak andal.
- * Satu tekstur dipakai bersama oleh ketiga layar.
+ * Lembar bingkai 8 x 10 (tiap bingkai 320 x 180). Tiap 125 ms satu bingkai
+ * digambar ke kanvas 320 x 180, lalu kanvas dibungkus CanvasTexture. Animasi
+ * memakai jam sendiri, jadi tidak bergantung pada elemen video dan selalu
+ * jalan. Satu tekstur dipakai bersama oleh ketiga layar.
  */
-const AD_VIDEO_SRC = './ads/berry-milk-ad.mp4';
-let adVideoEl = null;
-let adVideoTexture = null;
+const AD_FRAMES_SRC = './ads/berry-milk-ad-frames.jpg';
+const AD_COLS = 8;
+const AD_ROWS = 10;
+const AD_FRAME_COUNT = AD_COLS * AD_ROWS;
+const AD_FRAME_MS = 125;
+const AD_W = 320;
+const AD_H = 180;
+let adTexture = null;
+let adDraw = null;
 
-function adVideo() {
-  if (!adVideoTexture) {
-    adVideoEl = document.createElement('video');
-    adVideoEl.src = AD_VIDEO_SRC;
-    adVideoEl.muted = true;
-    adVideoEl.loop = true;
-    adVideoEl.playsInline = true;
-    adVideoEl.autoplay = true;
-    adVideoEl.style.cssText =
-      'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
-    document.body.appendChild(adVideoEl);
-    const p = adVideoEl.play();
-    if (p && typeof p.catch === 'function') p.catch(() => {});
-
-    // pastikan iklan nyala lagi setelah tab kembali terlihat
-    if (!adVideoEl._visBound) {
-      adVideoEl._visBound = true;
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && adVideoEl && adVideoEl.paused) {
-          const pp = adVideoEl.play();
-          if (pp && typeof pp.catch === 'function') pp.catch(() => {});
-        }
-      });
-    }
-
-    adVideoTexture = new THREE.VideoTexture(adVideoEl);
-    adVideoTexture.colorSpace = THREE.SRGBColorSpace;
+function adFrames() {
+  if (!adTexture) {
+    const canvas = document.createElement('canvas');
+    canvas.width = AD_W;
+    canvas.height = AD_H;
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    let last = -1;
+    adTexture = new THREE.CanvasTexture(canvas);
+    adTexture.colorSpace = THREE.SRGBColorSpace;
+    adDraw = () => {
+      if (!img.complete || !img.naturalWidth) return;
+      const f = Math.floor(performance.now() / AD_FRAME_MS) % AD_FRAME_COUNT;
+      if (f === last) return;
+      last = f;
+      ctx.drawImage(
+        img,
+        (f % AD_COLS) * AD_W,
+        Math.floor(f / AD_COLS) * AD_H,
+        AD_W,
+        AD_H,
+        0,
+        0,
+        AD_W,
+        AD_H,
+      );
+      adTexture.needsUpdate = true;
+    };
+    img.src = AD_FRAMES_SRC;
   }
-  return adVideoTexture;
+  return adTexture;
 }
 
 /**
@@ -1711,13 +1720,13 @@ function buildBarScreens(parent, p, mats) {
   const tilt = 0.13; // menunduk sedikit ke arah bar
 
   // iklan berry milk tampil di ketiga layar
-  const tex = adVideo();
+  const tex = adFrames();
   const mat = new THREE.MeshStandardMaterial({
     map: tex,
     emissiveMap: tex,
     emissive: 0xffffff,
-    emissiveIntensity: 0.9,
-    roughness: 0.16,
+    emissiveIntensity: 0.65,
+    roughness: 0.3,
     metalness: 0.0,
   });
 
@@ -1757,15 +1766,9 @@ function buildBarScreens(parent, p, mats) {
     g.add(panels);
   });
 
-  // Jaga video tetap putar dan paksa upload frame tiap render
-  return (time) => {
-    if (adVideoEl) {
-      if (adVideoEl.paused) {
-        const p = adVideoEl.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      }
-      try { tex.update(); } catch (e) {}
-    }
+  // majukan bingkai iklan tiap render
+  return () => {
+    if (adDraw) adDraw();
   };
 }
 
