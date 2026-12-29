@@ -323,7 +323,10 @@ function setSideLabels(visible) {
   });
 }
 
-const mapPanel = createMapPanel();
+const mapPanel = createMapPanel({
+  // peta & kartu titik info sama-sama di pojok kanan bawah; tutup salah satu
+  onOpen: () => hotspots?.close(),
+});
 
 const tour = createTour({
   camera,
@@ -345,6 +348,7 @@ hotspots = createHotspots({
   onSelect: (point) => {
     tween = null;
     flyTo(point.fly);
+    if (mapPanel.isOpen()) mapPanel.close();
   },
 });
 

@@ -141,8 +141,12 @@ body {
   right: 24px;
   z-index: 6;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
+  /* sisakan ruang untuk judul di kiri; tombol melipat bila tidak muat */
+  max-width: calc(100vw - 350px);
 }
 
 /* pemilih waktu: pagi / siang / senja / malam */
@@ -522,6 +526,7 @@ body.is-night .save-toggle.is-saved {
     justify-content: flex-start;
     align-items: flex-start;
     gap: 6px;
+    max-width: none;
     padding: 2px 14px 6px;
     /* celah antar tombol tetap bisa diseret untuk memutar scene */
     pointer-events: none;
@@ -835,19 +840,21 @@ body.is-night .save-toggle.is-saved {
   background: #10151b;
 }
 
-/* Leaflet membawa warna terang; atur teks & atribusi agar menyatu */
-.map-canvas .leaflet-container {
+/* Leaflet membawa warna terang; atur teks & atribusi agar menyatu.
+   Kelas leaflet-container menempel pada #map-canvas itu sendiri, jadi
+   selektornya digabung (bukan keturunan). */
+.map-canvas.leaflet-container {
   background: #10151b;
   font: inherit;
 }
 
-.map-canvas .leaflet-control-attribution {
+.map-canvas.leaflet-container .leaflet-control-attribution {
   background: rgba(10, 14, 18, 0.72);
   color: #aebbc4;
   font-size: 9.5px;
 }
 
-.map-canvas .leaflet-control-attribution a {
+.map-canvas.leaflet-container .leaflet-control-attribution a {
   color: #e2c296;
 }
 
@@ -922,6 +929,19 @@ body.is-night .save-toggle.is-saved {
 
 .map-links a:hover {
   filter: brightness(1.08);
+}
+
+/* layar sangat pendek (ponsel mendatar): panel peta muat di layar dan bisa digulir */
+@media (max-height: 640px) {
+  .map-panel {
+    bottom: 10px;
+    max-height: calc(100vh - 20px);
+    overflow-y: auto;
+  }
+
+  .map-canvas {
+    height: 150px;
+  }
 }
 
 /* tombol tur ikut aksen; panel lain tetap netral */

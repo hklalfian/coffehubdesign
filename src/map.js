@@ -7,7 +7,7 @@ import { LOCATION, LOCATION_LINE } from './location.js';
  * Leaflet diimpor saat peta pertama kali dibuka supaya bundel awal tidak
  * membesar. Semua teks alamat, penanda, dan tautan berasal dari location.js.
  */
-export function createMapPanel() {
+export function createMapPanel({ onOpen } = {}) {
   const panel = document.getElementById('map-panel');
   const canvas = document.getElementById('map-canvas');
   const toggle = document.getElementById('map-toggle');
@@ -62,6 +62,7 @@ export function createMapPanel() {
   async function openPanel() {
     if (open) return;
     open = true;
+    onOpen?.();
     panel.classList.add('is-open');
     panel.setAttribute('aria-hidden', 'false');
     toggle.classList.add('is-off');
