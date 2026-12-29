@@ -18,6 +18,7 @@ import { createHotspots } from './hotspots.js';
 import { readState, writeState } from './urlstate.js';
 import { createExporter, downloadDataUrl } from './export.js';
 import { fillSheet } from './sheet.js';
+import { createMapPanel } from './map.js';
 
 /* --------------------------------------------------------------- parameter */
 
@@ -322,6 +323,8 @@ function setSideLabels(visible) {
   });
 }
 
+const mapPanel = createMapPanel();
+
 const tour = createTour({
   camera,
   controls,
@@ -411,6 +414,10 @@ document.getElementById('present-toggle').addEventListener('click', () => {
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) document.body.classList.remove('is-presenting');
 });
+
+// peta lokasi: tutup panelnya saat presentasi/tur dimulai supaya layar bersih
+document.getElementById('tour-toggle').addEventListener('click', () => mapPanel.close());
+document.getElementById('present-toggle').addEventListener('click', () => mapPanel.close());
 
 // bagikan: alamat sudah memuat keadaan sekarang, jadi cukup salin
 const shareBtn = document.getElementById('share-toggle');
@@ -643,6 +650,7 @@ window.__kopi = {
   flyTo,
   tour,
   hotspots,
+  mapPanel,
   exporter,
   rebuild,
   currentView: () => currentView,

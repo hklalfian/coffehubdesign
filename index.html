@@ -27,6 +27,7 @@
       </div>
       <button class="panel-toggle tour-toggle" id="tour-toggle" type="button">Tur sinematik</button>
       <button class="panel-toggle is-off" id="hotspot-toggle" type="button">Titik info</button>
+      <button class="panel-toggle" id="map-toggle" type="button" aria-controls="map-panel" aria-expanded="false">Peta lokasi</button>
       <button class="panel-toggle" id="lock-toggle" type="button">Kunci posisi</button>
       <button class="panel-toggle" id="panel-toggle" type="button" aria-controls="panel" aria-expanded="true">
         Sembunyikan panel
@@ -77,6 +78,31 @@
       <button class="roof-toggle" id="roof-toggle" type="button">Sembunyikan atap</button>
       <button class="roof-toggle save-toggle" id="save-toggle" type="button">Simpan perubahan</button>
     </section>
+
+    <aside class="map-panel" id="map-panel" aria-hidden="true" aria-label="Peta lokasi CoffeHub">
+      <header class="map-head">
+        <div>
+          <p class="map-kicker">OpenStreetMap</p>
+          <h2>Lokasi CoffeHub</h2>
+        </div>
+        <button class="info-close" id="map-close" type="button" aria-label="Tutup peta">×</button>
+      </header>
+      <div
+        class="map-canvas"
+        id="map-canvas"
+        role="img"
+        aria-label="Peta lokasi CoffeHub di OpenStreetMap"
+      ></div>
+      <p class="map-address" id="map-address"></p>
+      <div class="map-links">
+        <a id="map-osm" href="https://www.openstreetmap.org/way/1598481534" target="_blank" rel="noopener">
+          Buka di OpenStreetMap
+        </a>
+        <a id="map-route" href="https://www.openstreetmap.org/directions?to=5.2357348%2C96.9875894" target="_blank" rel="noopener">
+          Petunjuk arah
+        </a>
+      </div>
+    </aside>
 
     <div class="hotspots" id="hotspots" aria-hidden="true"></div>
 

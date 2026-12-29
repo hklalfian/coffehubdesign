@@ -37,6 +37,8 @@ npm run preview  # cek hasil build
 | `ui.js`, `style.css` | Panel, tombol, dan tampilan |
 | `export.js`, `sheet.js` | Unduh gambar dan lembar PDF |
 | `urlstate.js` | Keadaan tampilan di alamat halaman |
+| `location.js` | Alamat, nomor telepon, dan koordinat kios dari OpenStreetMap |
+| `map.js` | Panel &ldquo;Peta lokasi&rdquo; dengan Leaflet + ubin OpenStreetMap |
 
 ## Aturan yang dipakai
 

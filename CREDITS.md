@@ -11,6 +11,7 @@ dipatuhi selain lisensi library di bawah.
 | Paket | Versi | Lisensi | Dipakai untuk |
 | --- | --- | --- | --- |
 | [three.js](https://threejs.org) | ^0.180.0 | MIT | Renderer, post-processing pass (bloom, SMAA, output), kontrol orbit, pemuatan tekstur. |
+| [Leaflet](https://leafletjs.com) | ^1.9.4 | BSD-2-Clause | Peta lokasi interaktif di panel &ldquo;Peta lokasi&rdquo;. |
 | [@dgreenheck/ez-tree](https://github.com/dgreenheck/ez-tree) | ^1.1.0 | MIT | Pohon & semak prosedural (batang meruncing, cabang, daun, angin) beserta tekstur kulit kayu & daun 1K di dalam paket. |
 | [Vite](https://vite.dev) | ^7.0.0 | MIT | Dev server & build. |
 
@@ -31,6 +32,10 @@ dipatuhi selain lisensi library di bawah.
   milik PT Bank Syariah Indonesia Tbk. dan bukan aset berlisensi bebas.
 - Grading foto (split-tone, chromatic aberration, vignette, grain): shader
   sendiri di `src/pipeline.js`.
+- Peta lokasi memuat ubin peta dari server OpenStreetMap
+  (`tile.openstreetmap.org`) dan data objek CoffeHub dari OSM way
+  `1598481534` (&copy; kontributor OpenStreetMap, ODbL). Peta hanya dimuat
+  saat panel &ldquo;Peta lokasi&rdquo; dibuka.
 
 ## Catatan performa
 
