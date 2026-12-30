@@ -37,8 +37,12 @@ npm run preview  # cek hasil build
 | `ui.js`, `style.css` | Panel, tombol, dan tampilan |
 | `export.js`, `sheet.js` | Unduh gambar dan lembar PDF |
 | `urlstate.js` | Keadaan tampilan di alamat halaman |
-| `location.js` | Alamat, nomor telepon, dan koordinat kios dari OpenStreetMap |
+| `location.js` | Ambil alamat, telepon, dan koordinat kios dari API Nominatim OpenStreetMap (cadangan lokal di berkas yang sama) |
 | `map.js` | Panel &ldquo;Peta lokasi&rdquo; dengan Leaflet + ubin OpenStreetMap |
+
+Koordinat pasti dari pemilik kios dapat diisi di `EXACT_COORDINATES` pada
+`src/location.js`. Bila diisi `{ lat, lon }`, nilai itu menimpa titik tengah
+dari OSM untuk pin peta dan tautan petunjuk arah.
 
 ## Aturan yang dipakai
 

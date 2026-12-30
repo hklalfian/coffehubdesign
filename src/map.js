@@ -1,11 +1,18 @@
 import 'leaflet/dist/leaflet.css';
-import { LOCATION, LOCATION_LINE } from './location.js';
+import {
+  MAP_ATTRIBUTION,
+  MAP_TILE_URL,
+  defaultLocation,
+  fetchOsmLocation,
+} from './location.js';
 
 /**
  * Panel peta lokasi kios dengan ubin OpenStreetMap.
  *
  * Leaflet diimpor saat peta pertama kali dibuka supaya bundel awal tidak
- * membesar. Semua teks alamat, penanda, dan tautan berasal dari location.js.
+ * membesar. Alamat, telepon, dan koordinat diambil dari API Nominatim OSM
+ * saat panel dibuka, dengan data cadangan dari location.js bila jaringan
+ * gagal.
  */
 export function createMapPanel({ onOpen } = {}) {
   const panel = document.getElementById('map-panel');
@@ -17,29 +24,56 @@ export function createMapPanel({ onOpen } = {}) {
   const routeLink = document.getElementById('map-route');
   if (!panel || !canvas || !toggle) return { open: () => {}, close: () => {}, isOpen: () => false };
 
-  addressEl.textContent = `${LOCATION.name} · ${LOCATION_LINE} · ${LOCATION.phone}`;
-  osmLink.href = LOCATION.osmUrl;
-  routeLink.href = LOCATION.directionsUrl;
-
+  let location = defaultLocation();
   let map = null;
+  let marker = null;
   let loading = null;
   let open = false;
+  let fetchedAt = 0;
+
+  function applyLocation(next) {
+    location = next;
+    addressEl.textContent = `${next.name} · ${next.line} · ${next.phone}`;
+    osmLink.href = next.osmUrl;
+    routeLink.href = next.directionsUrl;
+    if (map && marker) {
+      const point = [next.lat, next.lon];
+      marker.setLatLng(point);
+      marker.setPopupContent(
+        `<strong>${next.name}</strong><br>${next.street}<br>${next.area}`,
+      );
+      map.setView(point, map.getZoom());
+    }
+  }
+
+  function refreshLocation() {
+    if (Date.now() - fetchedAt < 60_000) return Promise.resolve();
+    return fetchOsmLocation()
+      .then((next) => {
+        fetchedAt = Date.now();
+        applyLocation(next);
+      })
+      .catch(() => {
+        // jaringan gagal: tetap tampilkan cadangan dari location.js
+      });
+  }
 
   async function ensureMap() {
     if (map) return map;
     if (!loading) {
       loading = (async () => {
         const L = await import('leaflet');
+        applyLocation(location);
         map = L.map(canvas, {
-          center: [LOCATION.lat, LOCATION.lon],
+          center: [location.lat, location.lon],
           zoom: 17,
           minZoom: 4,
           maxZoom: 19,
           scrollWheelZoom: true,
         });
-        L.tileLayer(LOCATION.tileUrl, {
+        L.tileLayer(MAP_TILE_URL, {
           maxZoom: 19,
-          attribution: LOCATION.attribution,
+          attribution: MAP_ATTRIBUTION,
         }).addTo(map);
 
         // Pin sendiri supaya tidak bergantung pada gambar marker bawaan Leaflet.
@@ -50,9 +84,10 @@ export function createMapPanel({ onOpen } = {}) {
           iconAnchor: [14, 14],
           popupAnchor: [0, -14],
         });
-        L.marker([LOCATION.lat, LOCATION.lon], { icon: pin, title: LOCATION.name })
-          .addTo(map)
-          .bindPopup(`<strong>${LOCATION.name}</strong><br>${LOCATION.street}<br>${LOCATION.area}`);
+        marker = L.marker([location.lat, location.lon], { icon: pin, title: location.name }).addTo(map);
+        marker.bindPopup(
+          `<strong>${location.name}</strong><br>${location.street}<br>${location.area}`,
+        );
         return map;
       })();
     }
@@ -69,6 +104,8 @@ export function createMapPanel({ onOpen } = {}) {
     toggle.setAttribute('aria-expanded', 'true');
     await ensureMap();
     // Ukuran panel baru terlihat setelah kelas is-open diterapkan.
+    requestAnimationFrame(() => map?.invalidateSize());
+    await refreshLocation();
     requestAnimationFrame(() => map?.invalidateSize());
   }
 
@@ -87,5 +124,5 @@ export function createMapPanel({ onOpen } = {}) {
     if (event.key === 'Escape' && open) closePanel();
   });
 
-  return { open: openPanel, close: closePanel, isOpen: () => open };
+  return { open: openPanel, close: closePanel, isOpen: () => open, fetchLocation: refreshLocation };
 }

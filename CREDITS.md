@@ -34,8 +34,9 @@ dipatuhi selain lisensi library di bawah.
   sendiri di `src/pipeline.js`.
 - Peta lokasi memuat ubin peta dari server OpenStreetMap
   (`tile.openstreetmap.org`) dan data objek CoffeHub dari OSM way
-  `1598481534` (&copy; kontributor OpenStreetMap, ODbL). Peta hanya dimuat
-  saat panel &ldquo;Peta lokasi&rdquo; dibuka.
+  `1598481534` (&copy; kontributor OpenStreetMap, ODbL). Peta dan data lokasi
+  terbaru (API Nominatim `nominatim.openstreetmap.org`) hanya dimuat saat
+  panel &ldquo;Peta lokasi&rdquo; dibuka.
 
 ## Catatan performa
 
