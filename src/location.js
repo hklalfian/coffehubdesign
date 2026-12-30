@@ -11,8 +11,9 @@
 export const OSM_WAY_ID = 1598481534;
 
 /** Koordinat pasti dari pemilik kios (opsional). Isi { lat, lon } untuk
- *  menimpa titik tengah OSM pada pin peta dan tautan arah. */
-export const EXACT_COORDINATES = null;
+ *  menimpa titik tengah OSM pada pin peta dan tautan arah.
+ *  Sumber: tautan Google Maps https://maps.app.goo.gl/91E9fGo7gG9TXY4LA */
+export const EXACT_COORDINATES = { lat: 5.235693, lon: 96.987747 };
 
 export const LOCATION = {
   name: 'CoffeHub',
