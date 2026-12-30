@@ -849,13 +849,13 @@ body.is-night .save-toggle.is-saved {
 }
 
 .map-canvas.leaflet-container .leaflet-control-attribution {
-  background: rgba(10, 14, 18, 0.72);
-  color: #aebbc4;
+  background: rgba(10, 14, 18, 0.88);
+  color: #ced8df;
   font-size: 9.5px;
 }
 
 .map-canvas.leaflet-container .leaflet-control-attribution a {
-  color: #e2c296;
+  color: #e8cca4;
 }
 
 .map-canvas .leaflet-bar a {
